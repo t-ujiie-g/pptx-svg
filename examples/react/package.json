@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "pptx-svg": "^0.6.9",
+    "pptx-svg": "^0.6.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
