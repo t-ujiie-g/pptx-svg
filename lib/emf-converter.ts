@@ -1,6 +1,13 @@
-/** EMF → SVG for GDI records: paths, pens/brushes, text, bitmaps, clipping (MS-EMF). */
+/** EMF → SVG (MS-EMF): plays the GDI records, or the EMF+ ones of a file that relies on them. */
 
+import {
+  apply, arcSegments, boxPath, cleanText, corners, escapeXml, matrixAttr, multiply, num, pt,
+  FONT_ASCENT, FONT_DESCENT, HATCH_PATHS, IDENTITY, MAX_CLIP_DEPTH, QUARTER_TURN, SvgSink,
+  type Box, type Matrix, type Point,
+} from './emf-svg.js';
+import { EmfPlusPlayer, isEmfPlusOnly, type MetafileConverter } from './emf-plus.js';
 import { bytesToBase64 } from './utils.js';
+import { wmfToSvg } from './wmf-converter.js';
 
 const EMR = {
   HEADER: 1, POLYBEZIER: 2, POLYGON: 3, POLYLINE: 4, POLYBEZIERTO: 5, POLYLINETO: 6,
@@ -12,7 +19,7 @@ const EMR = {
   CREATEBRUSHINDIRECT: 39, DELETEOBJECT: 40, ELLIPSE: 42, RECTANGLE: 43, ROUNDRECT: 44,
   ARC: 45, CHORD: 46, PIE: 47, LINETO: 54, ARCTO: 55, SETARCDIRECTION: 57, BEGINPATH: 59,
   ENDPATH: 60, CLOSEFIGURE: 61, FILLPATH: 62, STROKEANDFILLPATH: 63, STROKEPATH: 64,
-  SELECTCLIPPATH: 67, ABORTPATH: 68, EXTSELECTCLIPRGN: 75, BITBLT: 76, STRETCHBLT: 77,
+  SELECTCLIPPATH: 67, ABORTPATH: 68, COMMENT: 70, EXTSELECTCLIPRGN: 75, BITBLT: 76, STRETCHBLT: 77,
   SETDIBITSTODEVICE: 80, STRETCHDIBITS: 81, EXTCREATEFONTINDIRECTW: 82, EXTTEXTOUTA: 83,
   EXTTEXTOUTW: 84, POLYBEZIER16: 85, POLYGON16: 86, POLYLINE16: 87, POLYBEZIERTO16: 88,
   POLYLINETO16: 89, POLYPOLYLINE16: 90, POLYPOLYGON16: 91, CREATEMONOBRUSH: 93,
@@ -20,16 +27,16 @@ const EMR = {
 } as const;
 
 const EMF_SIGNATURE = 0x464d4520; // " EMF"
+const EMF_PLUS_SIGNATURE = 0x2b464d45; // "EMF+"
 const MIN_HEADER_SIZE = 88;
+/** Metafiles inside each other's EMF+ pictures. */
+const MAX_NESTING = 3;
 const MAX_RECORDS = 1_000_000;
-const MAX_ELEMENTS = 200_000;
 const MAX_SAVED_STATES = 1_000;
 /** Points per record: a hostile count near 2^32 would loop for billions and run out of memory. */
 const MAX_POINTS_PER_RECORD = 100_000;
 /** Rectangles of a clip region drawn one by one; larger regions clip to their bounds. */
 const MAX_REGION_RECTS = 2_000;
-/** Clip paths nested in each other; browsers resolve the chain recursively. */
-const MAX_CLIP_DEPTH = 32;
 
 /** No SETMAPMODE yet: GDI's default is MM_TEXT, but such files rely on their window. */
 const MM_UNSET = 0;
@@ -61,16 +68,6 @@ const BK_OPAQUE = 2;
 
 const ROP = { PATCOPY: 0x00f00021, BLACKNESS: 0x42, WHITENESS: 0x00ff0062, SRCAND: 0x008800c6, SRCPAINT: 0x00ee0086 };
 
-/** Arial's ascent and descent per em: the font's own metrics are not in the file. */
-const FONT_ASCENT = 0.905;
-const FONT_DESCENT = 0.212;
-const QUARTER_TURN = Math.PI / 2;
-
-type Point = [number, number];
-/** [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f */
-type Matrix = [number, number, number, number, number, number];
-type Box = { l: number; t: number; r: number; b: number };
-
 interface Pen { kind: 'pen'; style: number; width: number; color: string; dashes?: number[] }
 interface Brush { kind: 'brush'; fill: string }
 interface Font {
@@ -92,7 +89,6 @@ interface State {
   clipBox: Box | null; clipId: string; clipDepth: number;
 }
 
-const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 const BLACK_PEN: Pen = { kind: 'pen', style: 0, width: 0, color: '#000000' };
 const DEFAULT_FONT: Font = {
   kind: 'font', height: -16, escapement: 0, weight: 400, italic: false, underline: false, strike: false, face: 'Arial',
@@ -109,50 +105,6 @@ const STOCK_OBJECTS: Record<number, GdiObject> = {
   7: BLACK_PEN,
   8: { ...BLACK_PEN, style: PS_NULL },
 };
-/** Hatch brush lines in an 8×8 tile, by hatch style (HS_HORIZONTAL … HS_DIAGCROSS). */
-const HATCH_PATHS = [
-  'M0 4H8', 'M4 0V8', 'M0 0L8 8', 'M0 8L8 0', 'M0 4H8M4 0V8', 'M0 0L8 8M0 8L8 0',
-];
-
-/** `m` applied first, then `n`. */
-function multiply(m: Matrix, n: Matrix): Matrix {
-  return [
-    m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3],
-    m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3],
-    m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5],
-  ];
-}
-
-function apply(m: Matrix, [x, y]: Point): Point {
-  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-}
-
-/** A coordinate or length for SVG. Throws on NaN/Infinity, which skips the record. */
-function num(v: number): string {
-  if (!Number.isFinite(v)) throw new RangeError('not a finite number');
-  return String(Math.round(v * 1000) / 1000);
-}
-
-function matrixAttr(m: Matrix): string {
-  if (!m.every(Number.isFinite)) throw new RangeError('not a finite matrix');
-  return ` transform="matrix(${m.map(v => Number(v.toPrecision(7))).join(' ')})"`;
-}
-
-function pt(p: Point): string {
-  return `${num(p[0])} ${num(p[1])}`;
-}
-
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-/** Characters XML 1.0 forbids would make the whole SVG unreadable. */
-function cleanText(s: string): string {
-  return s.replace(/[\u0000-\u001f\ufffe\uffff]/g, ' ')
-    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
-}
-
 /** COLORREF: red, green, blue bytes. */
 function readColor(rec: DataView, at: number): string {
   return '#' + [0, 1, 2].map(i => rec.getUint8(at + i).toString(16).padStart(2, '0')).join('');
@@ -225,27 +177,6 @@ function readDib(rec: DataView, offBmi: number, cbBmi: number, offBits: number, 
   return { ...dib, href: `data:image/bmp;base64,${bytesToBase64(bmp)}` };
 }
 
-/** Bézier segments along an ellipse from angle `from` over `sweep` (radians, y down). */
-function arcSegments(cx: number, cy: number, rx: number, ry: number, from: number, sweep: number): { start: Point; curves: Point[] } {
-  const steps = Math.max(1, Math.ceil(Math.abs(sweep) / QUARTER_TURN - 1e-9));
-  const step = sweep / steps;
-  const k = (4 / 3) * Math.tan(step / 4);
-  const at = (a: number): Point => [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
-  const curves: Point[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a = from + i * step;
-    const b = a + step;
-    const [x0, y0] = at(a);
-    const [x1, y1] = at(b);
-    curves.push(
-      [x0 - k * rx * Math.sin(a), y0 + k * ry * Math.cos(a)],
-      [x1 + k * rx * Math.sin(b), y1 - k * ry * Math.cos(b)],
-      [x1, y1],
-    );
-  }
-  return { start: at(from), curves };
-}
-
 function intersect(a: Box | null, b: Box): Box {
   if (!a) return b;
   const l = Math.max(a.l, b.l);
@@ -253,21 +184,20 @@ function intersect(a: Box | null, b: Box): Box {
   return { l, t, r: Math.max(l, Math.min(a.r, b.r)), b: Math.max(t, Math.min(a.b, b.b)) };
 }
 
-function corners({ l, t, r, b }: Box): Point[] {
-  return [[l, t], [r, t], [r, b], [l, b]];
-}
-
-function boxPath({ l, t, r, b }: Box): string {
-  return `M${num(l)} ${num(t)}H${num(r)}V${num(b)}H${num(l)}Z`;
-}
-
 /** Convert EMF bytes to SVG markup, or "" if they can't be parsed or draw nothing. */
 export function emfToSvg(data: Uint8Array): string {
+  return convert(data, 0);
+}
+
+function convert(data: Uint8Array, depth: number): string {
   try {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     if (data.length < MIN_HEADER_SIZE || view.getUint32(0, true) !== EMR.HEADER) return '';
     if (view.getUint32(40, true) !== EMF_SIGNATURE) return '';
-    return new EmfPlayer(view).play();
+    const nested: MetafileConverter = (bytes, isWmf) =>
+      depth >= MAX_NESTING ? '' : isWmf ? wmfToSvg(bytes) : convert(bytes, depth + 1);
+    // Some writers mark a file as EMF+ only although its GDI records hold the picture.
+    return new EmfPlayer(view, nested).play() || new EmfPlayer(view, null).play();
   } catch {
     return '';
   }
@@ -279,9 +209,10 @@ class EmfPlayer {
   private readonly pxPerMm: Point;
   private readonly objects = new Map<number, GdiObject>();
   private readonly saved: State[] = [];
-  private readonly out: string[] = [];
-  private readonly defs: string[] = [];
-  private readonly clipIds = new Map<string, string>();
+  private readonly sink = new SvgSink();
+  private plus: EmfPlusPlayer | null = null;
+  /** Next to EMF+ records, GDI ones only draw after a GetDC record. */
+  private muted = false;
   private pos: Point = [0, 0];
   /** The path between BEGINPATH and its use, in device units. */
   private path = '';
@@ -295,7 +226,8 @@ class EmfPlayer {
     evenOdd: true, clockwise: false, clipBox: null, clipId: '', clipDepth: 0,
   };
 
-  constructor(private readonly view: DataView) {
+  /** Without `nested`, which converts metafiles used as EMF+ images, EMF+ records are ignored. */
+  constructor(private readonly view: DataView, private readonly nested: MetafileConverter | null) {
     const bounds = readBox(view, 8);
     const frame = readBox(view, 24); // hundredths of a millimetre
     const [devX, devY] = readPoint(view, 72);
@@ -320,7 +252,7 @@ class EmfPlayer {
       const type = this.view.getUint32(offset, true);
       const size = this.view.getUint32(offset + 4, true);
       if (type === EMR.EOF || size < 8 || offset + size > this.view.byteLength) break;
-      if (this.out.length + this.defs.length >= MAX_ELEMENTS) break;
+      if (this.sink.full) break;
       try {
         this.record(type, new DataView(this.view.buffer, this.view.byteOffset + offset, size));
       } catch {
@@ -328,10 +260,19 @@ class EmfPlayer {
       }
       offset += size;
     }
-    if (this.out.length === 0) return '';
-    const defs = this.defs.length > 0 ? `<defs>${this.defs.join('')}</defs>` : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${num(l)} ${num(t)} ${num(r - l)} ${num(b - t)}" ` +
-      `width="${num(r - l)}" height="${num(b - t)}" preserveAspectRatio="none">${defs}${this.out.join('')}</svg>`;
+    return this.sink.toSvg(this.frame);
+  }
+
+  private draw(markup: string): void {
+    if (!this.muted) this.sink.draw(markup);
+  }
+
+  private comment(rec: DataView): void {
+    if (!this.nested || rec.getUint32(12, true) !== EMF_PLUS_SIGNATURE) return;
+    const end = Math.min(12 + rec.getUint32(8, true), rec.byteLength);
+    const records = new DataView(rec.buffer, rec.byteOffset + 16, Math.max(0, end - 16));
+    if (!this.plus && isEmfPlusOnly(records)) this.plus = new EmfPlusPlayer(this.sink, this.frame, this.nested);
+    if (this.plus) this.muted = !this.plus.play(records);
   }
 
   /** Logical units to device pixels: the world transform, then window → viewport. */
@@ -391,6 +332,8 @@ class EmfPlayer {
         }
         break;
       }
+
+      case EMR.COMMENT: this.comment(rec); break;
 
       case EMR.SETBKMODE: s.bkMode = u32(8); break;
       case EMR.SETPOLYFILLMODE: s.evenOdd = u32(8) === 1; break;
@@ -549,18 +492,12 @@ class EmfPlayer {
     const hatch = HATCH_PATHS[rec.getUint32(20, true)];
     if (style !== 2 || !hatch) return { kind: 'brush', fill: color };
     const back = this.s.bkMode === BK_OPAQUE ? `<rect width="8" height="8" fill="${this.s.bkColor}"/>` : '';
-    return { kind: 'brush', fill: this.definePattern(8, 8, `${back}<path d="${hatch}" stroke="${color}"/>`) };
+    return { kind: 'brush', fill: this.sink.definePattern(8, 8, `${back}<path d="${hatch}" stroke="${color}"/>`) };
   }
 
   private patternFill(dib: Dib): string {
-    return this.definePattern(dib.width, dib.height,
+    return this.sink.definePattern(dib.width, dib.height,
       `<image width="${dib.width}" height="${dib.height}" href="${dib.href}"/>`);
-  }
-
-  private definePattern(width: number, height: number, content: string): string {
-    const id = `p${this.defs.length}`;
-    this.defs.push(`<pattern id="${id}" width="${width}" height="${height}" patternUnits="userSpaceOnUse">${content}</pattern>`);
-    return `url(#${id})`;
   }
 
   private readFont(rec: DataView): Font {
@@ -668,7 +605,7 @@ class EmfPlayer {
       : ' fill="none"';
     const strokeAttr = stroke ? this.strokeAttr() : '';
     if (fillAttr === ' fill="none"' && !strokeAttr) return;
-    this.out.push(`<path d="${d}"${fillAttr}${strokeAttr}${this.clipAttr()}/>`);
+    this.draw(`<path d="${d}"${fillAttr}${strokeAttr}${this.clipAttr()}/>`);
   }
 
   private strokeAttr(): string {
@@ -705,20 +642,8 @@ class EmfPlayer {
   /** Intersect the clip with a device-space path. */
   private clipTo(d: string, evenOdd: boolean): void {
     if (this.s.clipDepth >= MAX_CLIP_DEPTH) return;
-    this.s.clipId = this.defineClip(d, evenOdd, this.s.clipId);
+    this.s.clipId = this.sink.defineClip(d, evenOdd, this.s.clipId);
     this.s.clipDepth++;
-  }
-
-  private defineClip(d: string, evenOdd: boolean, parent: string): string {
-    const key = `${d}|${evenOdd}|${parent}`;
-    let id = this.clipIds.get(key);
-    if (!id) {
-      id = `c${this.clipIds.size}`;
-      this.clipIds.set(key, id);
-      this.defs.push(`<clipPath id="${id}"${parent ? ` clip-path="url(#${parent})"` : ''}>` +
-        `<path d="${d}"${evenOdd ? ' clip-rule="evenodd"' : ''}/></clipPath>`);
-    }
-    return id;
   }
 
   /** A logical box as a device-space path: a parallelogram under a rotated world. */
@@ -728,7 +653,7 @@ class EmfPlayer {
   }
 
   private fillBox(box: Box, fill: string): void {
-    this.out.push(`<path d="${this.quadPath(box)}" fill="${fill}"${this.clipAttr()}/>`);
+    this.draw(`<path d="${this.quadPath(box)}" fill="${fill}"${this.clipAttr()}/>`);
   }
 
   private clipToRect(box: Box): void {
@@ -764,7 +689,7 @@ class EmfPlayer {
 
   private clipAttr(): string {
     const { clipBox, clipId } = this.s;
-    const id = clipBox ? this.defineClip(boxPath(clipBox), false, clipId) : clipId;
+    const id = clipBox ? this.sink.defineClip(boxPath(clipBox), false, clipId) : clipId;
     return id ? ` clip-path="url(#${id})"` : '';
   }
 
@@ -836,7 +761,7 @@ class EmfPlayer {
       ` xml:space="preserve" fill="${s.textColor}">${escapeXml(cleanText(text))}</text>`;
     // The clip is in device units, so it goes outside the text's own transform.
     const placed = `<g${matrixAttr(place)}>${content}</g>`;
-    this.out.push(clip ? `<g${clip}>${placed}</g>` : placed);
+    this.draw(clip ? `<g${clip}>${placed}</g>` : placed);
   }
 
   private blockTransfer(type: number, rec: DataView): void {
@@ -875,7 +800,7 @@ class EmfPlayer {
         `<image width="${dib.width}" height="${dib.height}" href="${dib.href}"/></svg>`;
     // Mask and picture pairs (SRCAND then SRCPAINT) make a transparent picture.
     const blend = rop === ROP.SRCAND ? 'multiply' : rop === ROP.SRCPAINT ? 'screen' : '';
-    this.out.push(`<g${this.clipAttr()}${blend ? ` style="mix-blend-mode:${blend}"` : ''}` +
+    this.draw(`<g${this.clipAttr()}${blend ? ` style="mix-blend-mode:${blend}"` : ''}` +
       `${opacity < 1 ? ` opacity="${num(opacity)}"` : ''}><g${matrixAttr(place)}>${content}</g></g>`);
   }
 }
