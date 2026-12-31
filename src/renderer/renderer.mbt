@@ -64,6 +64,12 @@ let ooxml_pct_denom : Int32 = @ooxml.pct_100 // OOXML percentage denominator (10
 let ooxml_angle_unit : Int32 = 60000 // 1 degree = 60000 units in OOXML
 
 ///|
+let half_turn_60k : Int32 = 180 * ooxml_angle_unit
+
+///|
+let full_turn_60k : Int32 = 360 * ooxml_angle_unit
+
+///|
 let ooxml_fill_to_pct : Int32 = 2000 // fillToRect midpoint num/2000 → center % (decimal)
 
 // Each SVG <defs> element (gradient, pattern, filter, mask) needs a unique ID.
@@ -663,6 +669,35 @@ fn transform_with_flip(
     ""
   } else {
     " transform=\"" + ops + "\""
+  }
+}
+
+///|
+/// Transform list for a shape's text, which flips never mirror: flipH leaves it alone, flipV
+/// turns it by 180°, and `mirrored` (by the enclosing groups' flips) is undone. The shape's
+/// rotation pivots on the shape, bodyPr's on the text box.
+fn text_transform_ops(
+  t : @ooxml.ShapeTransform,
+  text_t : @ooxml.ShapeTransform,
+  body_rot : Int32,
+  mirrored : Bool,
+  scale : Int32,
+) -> String {
+  let cx = px(t.x + t.cx / 2, scale)
+  let cy = px(t.y + t.cy / 2, scale)
+  let rot = if t.flip_v { t.rot + half_turn_60k } else { t.rot }
+  let shape_ops = transform_ops(rot % full_turn_60k, mirrored, false, cx, cy)
+  let body_ops = transform_ops(
+    body_rot,
+    false,
+    false,
+    px(text_t.x + text_t.cx / 2, scale),
+    px(text_t.y + text_t.cy / 2, scale),
+  )
+  if shape_ops.is_empty() || body_ops.is_empty() {
+    shape_ops + body_ops
+  } else {
+    shape_ops + " " + body_ops
   }
 }
 
@@ -1529,6 +1564,7 @@ pub fn render_shape(
   shape_idx : Int32,
   theme : @ooxml.ThemeData,
   table_styles : Array[@ooxml.TableStyleDef],
+  mirrored~ : Bool = false,
 ) -> String {
   let t = shape.transform
   let x_p = px(t.x, scale)
@@ -1540,10 +1576,13 @@ pub fn render_shape(
     AutoShape(Connector(_, _)) => true
     _ => false
   }
-  // autoFit grows (never shrinks) the height to fit the text; cy = 0 with text also
-  // auto-sizes, except for lines, where cy = 0 means horizontal.
+  // autoFit grows (never shrinks) the height to fit the text, but a box without text keeps
+  // its size; cy = 0 also auto-sizes, except for lines, where it means horizontal.
   if !is_line &&
-    (shape.body_props.auto_fit || t.cy == 0) &&
+    (
+      t.cy == 0 ||
+      (shape.body_props.auto_fit && has_visible_text(shape.paragraphs))
+    ) &&
     !shape.paragraphs.is_empty() {
     let text_h = estimate_text_height(shape.paragraphs, scale, shape.body_props)
     if text_h > cy_p {
@@ -1967,14 +2006,16 @@ pub fn render_shape(
         _ => (0, 0, cx_p, cy_p)
       }
       // For autoFit or zero-height shapes, use adjusted cy for text rendering
-      let eff_cy = if (shape.body_props.auto_fit || t.cy == 0) &&
-        cy_p > px(t.cy, scale) {
-        cy_p
+      let eff_cy = if cy_p > px(t.cy, scale) { cy_p } else { tr_h }
+      // The text rectangle follows the flipped geometry; `text_transform_ops` turns only
+      // the text for flipV, so its left/right side differs by the parity of all the flips.
+      let text_l = if t.flip_h != (t.flip_v != mirrored) {
+        cx_p - tr_l - tr_w
       } else {
-        tr_h
+        tr_l
       }
       let text_t : @ooxml.ShapeTransform = {
-        x: t.x + tr_l * scale,
+        x: t.x + text_l * scale,
         y: t.y + tr_t * scale,
         cx: tr_w * scale,
         cy: eff_cy * scale,
@@ -1993,6 +2034,7 @@ pub fn render_shape(
         rels,
         slide_num,
         shape_idx,
+        text_transform_ops(t, text_t, shape.body_props.rot, mirrored, scale),
       )
     }
     Picture(_) => {
@@ -2062,7 +2104,7 @@ pub fn render_shape(
     ChartShape(chart) => render_chart(chart, t, scale, theme)
     GroupShape(grp) =>
       render_group(
-        grp, t, rels, slide_num, scale, shape_idx, theme, table_styles,
+        grp, t, rels, slide_num, scale, shape_idx, theme, table_styles, mirrored,
       )
     _ => ""
   }
@@ -2127,6 +2169,7 @@ fn render_group(
   shape_idx : Int32,
   theme : @ooxml.ThemeData,
   table_styles : Array[@ooxml.TableStyleDef],
+  mirrored : Bool,
 ) -> String {
   let nc = grp.children.length()
   if nc == 0 {
@@ -2264,7 +2307,14 @@ fn render_group(
     }
     children_svg = children_svg +
       render_shape(
-        child, rels, slide_num, child_scale, child_idx, theme, table_styles,
+        child,
+        rels,
+        slide_num,
+        child_scale,
+        child_idx,
+        theme,
+        table_styles,
+        mirrored=mirrored != (t.flip_h != t.flip_v),
       )
   }
   let defs_section = if defs.is_empty() {
@@ -2380,6 +2430,7 @@ pub fn render_slide_svg(
     da("bg", slide.background.to_hex()) +
     dai("scale", scale) +
     (if slide.hidden { da("hidden", "1") } else { "" }) +
+    (if slide.show_master_sp { "" } else { da("show-master-sp", "0") }) +
     (if slide.bg_inherited { da("bg-inherited", "1") } else { "" }) +
     grad_fill_attrs("bg-", slide.bg_grad) +
     blip_fill_attrs("bg-", slide.bg_blip_fill) +

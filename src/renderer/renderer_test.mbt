@@ -13,6 +13,7 @@ fn make_empty_slide() -> @ooxml.SlideData {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
 }
@@ -2427,4 +2428,59 @@ test "hidden shape is kept but not drawn" {
   )
   assert_true(svg.contains("display=\"none\""))
   assert_true(@svg_parser.parse_svg_to_slide(svg).shapes[0].nv_hidden)
+}
+
+///|
+/// The `transform` of the only `<text>` of a triangle (its text rectangle is off-center).
+fn flipped_text_transform(rot : Int32, flip_h : Bool, flip_v : Bool) -> String? {
+  let shape = {
+    ..@ooxml.Shape::default_with(AutoShape(Other("triangle", [])), {
+      x: 0,
+      y: 0,
+      cx: 2540000,
+      cy: 2540000,
+      rot,
+      flip_h,
+      flip_v,
+    }),
+    paragraphs: [tl_para([tl_run("Up")])],
+  }
+  let svg = @renderer.render_shape(
+    shape,
+    [],
+    1,
+    12700,
+    0,
+    @ooxml.ThemeData::default(),
+    [],
+  )
+  let g = @xml.parse_xml(svg)[0]
+  let text = @xml.find_child(@xml.get_children(g), "text").unwrap()
+  @xml.get_attr(text, "transform")
+}
+
+///|
+test "flips never mirror text and pivot on the shape's center" {
+  assert_eq(flipped_text_transform(0, false, false), None)
+  assert_eq(flipped_text_transform(0, true, false), None)
+  assert_eq(
+    flipped_text_transform(0, false, true),
+    Some("rotate(180.00,100,100)"),
+  )
+  assert_eq(
+    flipped_text_transform(5400000, true, false),
+    Some("rotate(90.00,100,100)"),
+  )
+  // 270° + the half turn of flipV wraps around.
+  assert_eq(
+    flipped_text_transform(16200000, false, true),
+    Some("rotate(90.00,100,100)"),
+  )
+}
+
+///|
+test "roundtrip show_master_sp" {
+  assert_true(render_and_parse(make_empty_slide()).show_master_sp)
+  let slide = { ..make_empty_slide(), show_master_sp: false, }
+  assert_false(render_and_parse(slide).show_master_sp)
 }

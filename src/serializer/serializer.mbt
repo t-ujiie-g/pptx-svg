@@ -1578,6 +1578,9 @@ pub fn serialize_slide(slide : @ooxml.SlideData) -> String {
   if slide.hidden {
     out = out + " show=\"0\""
   }
+  if !slide.show_master_sp {
+    out = out + " showMasterSp=\"0\""
+  }
   out = out + ">"
   out = out + "<p:cSld>"
   // An inherited background stays with the layout/master: its rId is in their .rels.

@@ -117,13 +117,7 @@ fn flatten_warp_text(
         text = text + display
         if !found_style && !run.text.is_empty() && run.text != "\n" {
           first_font_size = run.font_size
-          first_ff = if !run.font_face.is_empty() {
-            run.font_face
-          } else if !run.ea_font.is_empty() {
-            run.ea_font
-          } else {
-            theme.minor_font
-          }
+          first_ff = run_font_face(run, run.text, theme)
           first_color = run.color
           first_bold = run.bold
           first_italic = run.italic
@@ -787,6 +781,7 @@ fn render_warp_text(
   rels : Array[@ooxml.Relationship],
   slide_num : Int32,
   shape_idx : Int32,
+  transform_ops : String,
 ) -> String {
   let (text, font_sz, ff, color, bold, italic) = flatten_warp_text(
     paragraphs, scale, theme, body_props,
@@ -862,6 +857,7 @@ fn render_warp_text(
     italic_attr +
     baseline +
     " xml:space=\"preserve\"" +
+    (if transform_ops.is_empty() { "" } else { a("transform", transform_ops) }) +
     "><textPath href=\"#" +
     path_id +
     "\" startOffset=\"" +
@@ -876,7 +872,7 @@ fn render_warp_text(
     if xform.is_empty() {
       // Unknown transform warp — fallback to normal rendering
       return render_text(
-        paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx,
+        paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx, transform_ops,
       )
     }
     // Render normally (warp cleared, or this would recurse) inside the transform.
@@ -899,7 +895,7 @@ fn render_warp_text(
       warp_av2: -1,
     }
     let inner = render_text(
-      paragraphs, t, scale, theme, plain_bp, rels, slide_num, shape_idx,
+      paragraphs, t, scale, theme, plain_bp, rels, slide_num, shape_idx, transform_ops,
     )
     let tcx = x_p + w_p / 2
     let tcy = y_p + h_p / 2

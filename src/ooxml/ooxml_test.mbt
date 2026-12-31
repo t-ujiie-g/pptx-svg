@@ -1387,3 +1387,24 @@ test "table insert_column inside a 2x2 merge widens every row of it" {
   assert_eq(merge_layout(t), ["3x2 H H .", "V HV HV ."])
   assert_eq(t.rows[1].cells[0].grid_span, 3)
 }
+
+///|
+test "showMasterSp on slides and layouts defaults to true" {
+  let theme = @ooxml.ThemeData::default()
+  let slide = (attr : String) => {
+    @ooxml.parse_slide(
+      "<p:sld" + attr + "><p:cSld><p:spTree/></p:cSld></p:sld>",
+      @ooxml.SlideSize::default(),
+      theme,
+    ).show_master_sp
+  }
+  let layout = (attr : String) => {
+    @ooxml.parse_slide_layout("<p:sldLayout" + attr + "/>", theme).show_master_sp
+  }
+  assert_true(slide(""))
+  assert_true(slide(" showMasterSp=\"1\""))
+  assert_false(slide(" showMasterSp=\"0\""))
+  assert_false(slide(" showMasterSp=\"false\""))
+  assert_true(layout(""))
+  assert_false(layout(" showMasterSp=\"0\""))
+}

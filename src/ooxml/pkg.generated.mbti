@@ -618,6 +618,7 @@ pub(all) struct SlideData {
   transition_xml : String
   timing_xml : String
   hidden : Bool
+  show_master_sp : Bool
   bg_inherited : Bool
 }
 
@@ -627,6 +628,7 @@ pub(all) struct SlideLayoutData {
   bg_blip_fill : BlipFill
   bg_patt_fill : PatternFill
   shapes : Array[Shape]
+  show_master_sp : Bool
   clr_map_ovr : ColorMap?
 }
 

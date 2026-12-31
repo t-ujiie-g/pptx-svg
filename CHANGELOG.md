@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`showMasterSp="0"` was ignored.** A slide with it no longer draws the layout and master shapes, and a layout with it no longer draws the master shapes. The slide's flag survives the SVG and OOXML round-trip (`data-ooxml-show-master-sp`).
+- **Text in flipped shapes was mirrored.** `flipH` now leaves text readable and `flipV` turns it by 180°. This replaces the mirroring introduced for #55. Text inside flipped groups is no longer mirrored either.
+- Text of a rotated shape turns around the shape's center instead of the center of its text rectangle, which differ in triangles, arrows and shapes with uneven insets. Text on a warp path follows the shape's rotation.
+- **A shape with `spAutoFit` and no text grew to the height of an empty line**, so thin bars came out thick.
+- **A run's symbol, complex-script and East Asian fonts took precedence over its Latin font**, so English text could be drawn in Wingdings or in a Japanese font. `font-family` now lists the fonts by the kind of characters in the run, and text is measured with the same font.
+- **EMF pictures lost or misplaced much of their content.** The converter now applies world transforms, map modes and the window/viewport mapping, clipping, saved states, and the header's frame; it also draws poly-polygons, Béziers and lines outside paths, arcs, pies, chords, rounded rectangles, dashed and wide pens, hatch and pattern brushes, aligned and rotated text, and cropped, blended or JPEG/PNG bitmaps. A damaged record is skipped instead of ending the picture. EMF+-only files still draw nothing.
+
 ### Refactoring
 
 - **MoonBit sources and tooling brought up to moon 0.1.20261218 / moonc 1.0.0-rc3** (no behavior change: the Wasm has the same size and the same 47 exports).

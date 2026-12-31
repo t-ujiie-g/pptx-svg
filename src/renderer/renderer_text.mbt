@@ -1,34 +1,65 @@
 ///|
-/// Build a comma-separated font-family string from sym/cs/ea/latin fonts.
-/// Returns empty string if no fonts are specified.
-fn build_font_family(
-  sym : String,
-  cs : String,
-  ea : String,
-  latin : String,
-) -> String {
+/// The kinds of letter in `text`, each written in its own font of the run (ECMA-376
+/// §21.1.2.3.1, .3, .7, .10): Latin, East Asian, complex script, symbol (U+F000–F0FF).
+fn script_kinds(text : String) -> (Bool, Bool, Bool, Bool) {
+  let mut latin = false
+  let mut ea = false
+  let mut cs = false
+  let mut sym = false
+  let mut i = 0
+  while i < text.length() {
+    let c = @xml.char_at(text, i)
+    if is_cjk(c) || is_cjk_extra(c) {
+      ea = true
+    } else if is_complex_script(c) {
+      cs = true
+    } else if c is ('\u{F000}'..<='\u{F0FF}') {
+      sym = true
+    } else if !(c is (' ' | '\t' | '\n')) {
+      latin = true
+    }
+    i = i + @xml.char_step(c)
+  }
+  (latin, ea, cs, sym)
+}
+
+///|
+/// The run's fonts that `text` needs, most used by kind first. Latin leads when present:
+/// Latin fonts seldom have the other kinds' glyphs, so the browser falls through for those,
+/// while East Asian fonts do have Latin letters. Fonts no letter needs are left out.
+fn fonts_for_text(run : @ooxml.TextRun, text : String) -> Array[String] {
+  let (latin, ea, cs, sym) = script_kinds(text)
+  let fonts : Array[String] = []
+  let add = (name : String) => {
+    if !name.is_empty() && !fonts.contains(name) {
+      fonts.push(name)
+    }
+  }
+  if latin {
+    add(run.font_face)
+  }
+  if ea {
+    add(run.ea_font)
+  }
+  if cs {
+    add(run.cs_font)
+  }
+  if sym {
+    add(run.sym_font)
+  }
+  add(run.font_face)
+  fonts
+}
+
+///|
+/// The `font-family` list for `text` in `run`, with the configured fallbacks after each
+/// font. "" if the run names no font for it.
+fn build_font_family(run : @ooxml.TextRun, text : String) -> String {
   let mut ff = ""
-  if !sym.is_empty() {
-    ff = sym
-  }
-  if !cs.is_empty() {
-    ff = if ff.is_empty() { cs } else { ff + ", " + cs }
-  }
-  if !ea.is_empty() {
-    ff = if ff.is_empty() { ea } else { ff + ", " + ea }
-    let fb = @ffi.ffi_get_font_fallback(ea)
-    if !fb.is_empty() {
-      ff = ff + ", " + fb
-    }
-  }
-  if !latin.is_empty() {
-    ff = if ff.is_empty() { latin } else { ff + ", " + latin }
-    if latin != ea {
-      let fb = @ffi.ffi_get_font_fallback(latin)
-      if !fb.is_empty() {
-        ff = ff + ", " + fb
-      }
-    }
+  for name in fonts_for_text(run, text) {
+    let fallback = @ffi.ffi_get_font_fallback(name)
+    let names = if fallback.is_empty() { name } else { name + ", " + fallback }
+    ff = if ff.is_empty() { names } else { ff + ", " + names }
   }
   ff
 }
@@ -61,6 +92,26 @@ fn is_cjk(c : Char) -> Bool {
   (code >= 0xF900 && code <= 0xFAFF) ||
   (code >= 0xFF00 && code <= 0xFFEF) ||
   (code >= 0x20000 && code <= 0x2FA1F)
+}
+
+///|
+/// East Asian letters outside `is_cjk` (which also decides line breaks): Hangul, radicals.
+fn is_cjk_extra(c : Char) -> Bool {
+  c
+  is ('\u{1100}'..<='\u{11FF}'
+  | '\u{2E80}'..<='\u{2FFF}'
+  | '\u{A960}'..<='\u{A97F}'
+  | '\u{AC00}'..<='\u{D7FF}')
+}
+
+///|
+/// Letters written in the run's complex-script font: Hebrew, Arabic, Indic, Thai, Khmer…
+fn is_complex_script(c : Char) -> Bool {
+  c
+  is ('\u{0590}'..<='\u{109F}'
+  | '\u{1780}'..<='\u{17FF}'
+  | '\u{FB1D}'..<='\u{FDFF}'
+  | '\u{FE70}'..<='\u{FEFE}')
 }
 
 ///|
@@ -170,14 +221,15 @@ fn run_fs_px(
 }
 
 ///|
-/// Resolve a run's measurement font face: East Asian → Latin → theme minor.
-fn run_font_face(run : @ooxml.TextRun, theme : @ooxml.ThemeData) -> String {
-  if !run.ea_font.is_empty() {
-    run.ea_font
-  } else if !run.font_face.is_empty() {
-    run.font_face
-  } else {
-    theme.minor_font
+/// The font face that `text` in `run` is measured with (the theme's minor font by default).
+fn run_font_face(
+  run : @ooxml.TextRun,
+  text : String,
+  theme : @ooxml.ThemeData,
+) -> String {
+  match fonts_for_text(run, text) {
+    [first, ..] => first
+    [] => theme.minor_font
   }
 }
 
@@ -201,7 +253,7 @@ fn measure_line_width(
     let (run_idx, frag_text) = frag
     let run = para.runs[run_idx]
     let fs_px = run_fs_px(run, scale, def_sz, font_scale)
-    let ff = run_font_face(run, theme)
+    let ff = run_font_face(run, frag_text, theme)
     let text = if run.cap == "all" {
       to_upper_ascii(frag_text)
     } else {
@@ -247,7 +299,6 @@ fn wrap_paragraph(
   for ri in 0..<nr {
     let run = para.runs[ri]
     let fs_px = run_fs_px(run, scale, def_sz, font_scale)
-    let ff = run_font_face(run, theme)
     let text = if run.cap == "all" {
       to_upper_ascii(run.text)
     } else {
@@ -263,14 +314,6 @@ fn wrap_paragraph(
       cur_width = 0.0
       run_accum = ""
       continue
-    }
-    if ff != run_ff || fs_px != run_fs {
-      if !run_accum.is_empty() {
-        cur_width = cur_width + @ffi.ffi_measure_text(run_accum, run_ff, run_fs)
-        run_accum = ""
-      }
-      run_ff = ff
-      run_fs = fs_px
     }
     let text_len = text.length()
     let mut seg_start = 0
@@ -294,6 +337,16 @@ fn wrap_paragraph(
         }
       }
       let seg_text = @xml.str_substring(text, seg_start, seg_end)
+      let ff = run_font_face(run, seg_text, theme)
+      if ff != run_ff || fs_px != run_fs {
+        if !run_accum.is_empty() {
+          cur_width = cur_width +
+            @ffi.ffi_measure_text(run_accum, run_ff, run_fs)
+          run_accum = ""
+        }
+        run_ff = ff
+        run_fs = fs_px
+      }
       let candidate = run_accum + seg_text
       let candidate_w = @ffi.ffi_measure_text(candidate, ff, fs_px)
       let total_w = cur_width + candidate_w
@@ -705,12 +758,7 @@ fn render_run_tspan(
         ),
       )
   }
-  let ff = build_font_family(
-    run.sym_font,
-    run.cs_font,
-    run.ea_font,
-    run.font_face,
-  )
+  let ff = build_font_family(run, display_text)
   if !ff.is_empty() {
     span = span + a("font-family", ff + ", sans-serif")
   }
@@ -990,6 +1038,7 @@ fn render_text(
   rels : Array[@ooxml.Relationship],
   slide_num : Int32,
   shape_idx : Int32,
+  transform_ops : String,
 ) -> String {
   if paragraphs.is_empty() {
     return ""
@@ -997,7 +1046,7 @@ fn render_text(
   let wp = body_props.warp_prst
   if !wp.is_empty() && wp != "textNoShape" && wp != "textPlain" {
     return render_warp_text(
-      paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx,
+      paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx, transform_ops,
     )
   }
   if is_all_math(paragraphs) {
@@ -1108,9 +1157,6 @@ fn render_text(
     body_props.vert == "vert270" ||
     body_props.vert == "wordArtVert"
 
-  // Shape rot and bodyPr rot both pivot on the shape center, so they sum into one rotate().
-  let bp_rot = t.rot + body_props.rot
-
   // Image bullets are separate <image> elements, emitted before the <text>.
   let mut img_bullets_svg = ""
 
@@ -1133,12 +1179,8 @@ fn render_text(
         h = h + a("glyph-orientation-vertical", "auto")
       }
     }
-    if bp_rot != 0 || t.flip_h || t.flip_v {
-      let txt_cx = px(t.x + t.cx / 2, scale)
-      let txt_cy = px(t.y + t.cy / 2, scale)
-      // Mirror text for flipH/flipV (matches PowerPoint), combined with any
-      // shape/body rotation so both pivot on the same center.
-      h = h + transform_with_flip(bp_rot, t.flip_h, t.flip_v, txt_cx, txt_cy)
+    if !transform_ops.is_empty() {
+      h = h + a("transform", transform_ops)
     }
     h + ">"
   }
@@ -1527,6 +1569,24 @@ fn render_text(
     }
   }
   run_fill_defs_section + img_bullets_svg + out + "</text>"
+}
+
+///|
+/// Whether any run draws something: math, or a character other than white space.
+fn has_visible_text(paragraphs : Array[@ooxml.TextParagraph]) -> Bool {
+  for para in paragraphs {
+    for run in para.runs {
+      if !run.math_xml.is_empty() {
+        return true
+      }
+      for i in 0..<run.text.length() {
+        if !(@xml.char_at(run.text, i) is (' ' | '\t' | '\n' | '\r' | '\u{A0}')) {
+          return true
+        }
+      }
+    }
+  }
+  false
 }
 
 ///|
