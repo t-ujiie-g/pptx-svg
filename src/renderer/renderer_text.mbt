@@ -1051,7 +1051,7 @@ fn render_text(
   }
   if is_all_math(paragraphs) {
     return render_math_text(
-      paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx,
+      paragraphs, t, scale, theme, body_props, rels, slide_num, shape_idx, transform_ops,
     )
   }
   let run_fill_defs_section = render_run_fill_defs(

@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.6.11
+
+Fidelity release. Slides that hide their master shapes, text in flipped shapes,
+fonts of mixed-script text, decorated shapes on the master or in groups, and EMF
+pictures now render closer to PowerPoint. The public TypeScript API is unchanged;
+the SVG output changes, most visibly in `font-family` values. The Wasm is ~414 KB
+(~151 KB gzipped).
 
 ### Fixed
 
+- **Pattern fills, gradient and pattern strokes, arrowheads and effects of master and layout shapes were not drawn** (#98): the SVG referred to definitions it did not contain. Shapes inside groups lost their effects and gradient/pattern strokes the same way.
+- **Tables, charts and math inside a flipped group were drawn as mirror writing** (#99). Tables and charts now stay upright, and math follows the same rules as text, including the rotation of its shape, which it used to ignore.
 - **`showMasterSp="0"` was ignored.** A slide with it no longer draws the layout and master shapes, and a layout with it no longer draws the master shapes. The slide's flag survives the SVG and OOXML round-trip (`data-ooxml-show-master-sp`).
 - **Text in flipped shapes was mirrored.** `flipH` now leaves text readable and `flipV` turns it by 180°. This replaces the mirroring introduced for #55. Text inside flipped groups is no longer mirrored either.
 - Text of a rotated shape turns around the shape's center instead of the center of its text rectangle, which differ in triangles, arrows and shapes with uneven insets. Text on a warp path follows the shape's rotation.

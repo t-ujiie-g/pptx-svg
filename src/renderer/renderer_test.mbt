@@ -2484,3 +2484,116 @@ test "roundtrip show_master_sp" {
   let slide = { ..make_empty_slide(), show_master_sp: false, }
   assert_false(render_and_parse(slide).show_master_sp)
 }
+
+///|
+/// A group of one child, both 2540000 EMU (200 px) square at the origin.
+fn flipped_group(
+  child : @ooxml.ShapeKind,
+  flip_h : Bool,
+  flip_v : Bool,
+) -> @ooxml.Shape {
+  let square : @ooxml.ShapeTransform = {
+    x: 0,
+    y: 0,
+    cx: 2540000,
+    cy: 2540000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  }
+  let paragraphs = if child is AutoShape(_) {
+    // A fraction: its bar has a width even though the test stub measures text as 0.
+    let math = "<m:oMath><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath>"
+    [tl_para([{ ..tl_run(""), math_xml: math, }])]
+  } else {
+    []
+  }
+  @ooxml.Shape::default_with(
+    GroupShape({
+      ch_off_x: 0,
+      ch_off_y: 0,
+      ch_ext_cx: 2540000,
+      ch_ext_cy: 2540000,
+      children: [{ ..@ooxml.Shape::default_with(child, square), paragraphs, }],
+    }),
+    { ..square, flip_h, flip_v, },
+  )
+}
+
+///|
+fn render_alone(shape : @ooxml.Shape) -> String {
+  @renderer.render_shape(shape, [], 1, 12700, 0, @ooxml.ThemeData::default(), [])
+}
+
+///|
+test "tables and charts in flipped groups stay upright (#99)" {
+  let table : @ooxml.ShapeKind = TableShape({
+    col_widths: [2540000],
+    rows: [
+      {
+        height: 2540000,
+        cells: [
+          {
+            ..@ooxml.TableCell::empty(),
+            paragraphs: [tl_para([tl_run("Cell")])],
+          },
+        ],
+      },
+    ],
+    style_id: "",
+    first_row: false,
+    last_row: false,
+    first_col: false,
+    last_col: false,
+    band_row: false,
+    band_col: false,
+  })
+  for kind in [table, ChartShape(@ooxml.ChartData::empty())] {
+    // One mirror from the group, one that undoes it around the frame's center.
+    assert_eq(
+      count_of(render_alone(flipped_group(kind, false, false)), "scale("),
+      0,
+    )
+    assert_eq(
+      count_of(render_alone(flipped_group(kind, true, false)), mirror_h),
+      2,
+    )
+    assert_eq(
+      count_of(render_alone(flipped_group(kind, false, true)), mirror_v),
+      2,
+    )
+    // Two flipped groups cancel out, so the frame has nothing to undo.
+    let outer = flipped_group(kind, true, false)
+    guard outer.kind is GroupShape(grp) else { fail("not a group") }
+    let nested = {
+      ..outer,
+      kind: GroupShape({ ..grp, children: [flipped_group(kind, true, false)], }),
+    }
+    assert_eq(count_of(render_alone(nested), mirror_h), 2)
+    assert_eq(count_of(render_alone(nested), "scale("), 2)
+  }
+}
+
+///|
+test "math in a flipped group is mirrored back (#99)" {
+  let math : @ooxml.ShapeKind = AutoShape(Rect)
+  assert_eq(
+    count_of(render_alone(flipped_group(math, true, false)), mirror_h),
+    2,
+  )
+  // flipV turns text by 180° instead: the group's mirror, then one across.
+  let svg = render_alone(flipped_group(math, false, true))
+  assert_eq(count_of(svg, mirror_v), 1)
+  assert_eq(count_of(svg, mirror_h), 1)
+}
+
+///|
+let mirror_h : String = "translate(100,100) scale(-1,1) translate(-100,-100)"
+
+///|
+let mirror_v : String = "translate(100,100) scale(1,-1) translate(-100,-100)"
+
+///|
+fn count_of(s : String, pat : String) -> Int32 {
+  s.split(pat).count() - 1
+}

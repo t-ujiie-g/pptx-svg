@@ -476,5 +476,32 @@ test("regressions (slides 96-108 and patched-fixture cases)", async () => {
     assert('showMasterSp still hides both after an edit', drawn(r) === '');
   }
 
+  {
+    console.log('\n── test_features.pptx — definitions the SVG refers to (#98) ──');
+    const dangling = (svg) => [...new Set([...svg.matchAll(/url\(#([^)]+)\)/g)].map(m => m[1]))]
+      .filter(id => !svg.includes(` id="${id}"`));
+    const r = await openFeatures();
+    const missing = Array.from({ length: r.getSlideCount() }, (_, i) => dangling(r.renderSlideSvg(i))).flat();
+    assert('every url(#id) of every slide is defined', missing.length === 0, missing.join());
+
+    // One shape with every kind of definition, on the master and in a group on the slide.
+    const patt = (color) => `<a:pattFill prst="pct50"><a:fgClr><a:srgbClr val="${color}"/></a:fgClr><a:bgClr><a:srgbClr val="FFFFFF"/></a:bgClr></a:pattFill>`;
+    const effects = '<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>';
+    const decorated = (id) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Decorated"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>` +
+      '<a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+      `${patt('FF0000')}<a:ln w="38100">${patt('00FF00')}<a:headEnd type="oval"/><a:tailEnd type="triangle"/></a:ln>${effects}</p:spPr></p:sp>`;
+    const masterPath = 'ppt/slideMasters/slideMaster1.xml';
+    const slidePath = 'ppt/slides/slide108.xml';
+    const patched = await openFeatures(new Map([
+      [masterPath, textFiles.get(masterPath).replace('</p:spTree>', `${decorated(970)}</p:spTree>`)],
+      [slidePath, textFiles.get(slidePath).replace('</p:grpSp>', `${decorated(971)}</p:grpSp>`)],
+    ]));
+    const svg = patched.renderSlideSvg(107);
+    assert('master and group shapes are both drawn', (svg.match(/data-ooxml-nv-name="Decorated"/g) || []).length === 2);
+    assert('fills, strokes, arrows and effects of master and group shapes are defined', dangling(svg).length === 0, dangling(svg).join());
+    assert('both have a pattern fill, a pattern stroke and a shadow',
+      (svg.match(/<pattern /g) || []).length === 4 && (svg.match(/<filter /g) || []).length === 2);
+  }
+
   finishAssertions();
 });
