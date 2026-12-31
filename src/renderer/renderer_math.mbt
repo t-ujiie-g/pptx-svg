@@ -1037,6 +1037,7 @@ fn render_math_text(
   _rels : Array[@ooxml.Relationship],
   _slide_num : Int32,
   _shape_idx : Int32,
+  transform_ops : String,
 ) -> String {
   let np = paragraphs.length()
   let mut all_math_xml = ""
@@ -1115,6 +1116,7 @@ fn render_math_text(
   }
   let visual_svg = "<g" +
     da("math-xml", all_math_xml) +
+    (if transform_ops.is_empty() { "" } else { a("transform", transform_ops) }) +
     ">" +
     math_g(math_x, math_y, math_box.svg) +
     "</g>"

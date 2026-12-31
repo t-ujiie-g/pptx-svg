@@ -702,6 +702,23 @@ fn text_transform_ops(
 }
 
 ///|
+/// `svg` (a table or chart, which can't be flipped) with the enclosing groups' flips undone.
+fn undo_flips(
+  svg : String,
+  t : @ooxml.ShapeTransform,
+  flip_h : Bool,
+  flip_v : Bool,
+  scale : Int32,
+) -> String {
+  if svg.is_empty() || !(flip_h || flip_v) {
+    return svg
+  }
+  let cx = px(t.x + t.cx / 2, scale)
+  let cy = px(t.y + t.cy / 2, scale)
+  "<g" + transform_with_flip(0, flip_h, flip_v, cx, cy) + ">" + svg + "</g>"
+}
+
+///|
 fn rotation_attr(t : @ooxml.ShapeTransform, scale : Int32) -> String {
   let cx_p = px(t.x + t.cx / 2, scale)
   let cy_p = px(t.y + t.cy / 2, scale)
@@ -1556,6 +1573,8 @@ fn alt_text_title(shape : @ooxml.Shape) -> String {
 }
 
 ///|
+/// Render one shape as a `<g>`; its `<defs>` come from `render_shape_defs`.
+/// `in_flip_h` / `in_flip_v`: the enclosing groups' flips, combined.
 pub fn render_shape(
   shape : @ooxml.Shape,
   rels : Array[@ooxml.Relationship],
@@ -1564,8 +1583,10 @@ pub fn render_shape(
   shape_idx : Int32,
   theme : @ooxml.ThemeData,
   table_styles : Array[@ooxml.TableStyleDef],
-  mirrored~ : Bool = false,
+  in_flip_h~ : Bool = false,
+  in_flip_v~ : Bool = false,
 ) -> String {
+  let mirrored = in_flip_h != in_flip_v
   let t = shape.transform
   let x_p = px(t.x, scale)
   let y_p = px(t.y, scale)
@@ -2100,11 +2121,25 @@ pub fn render_shape(
       }
     }
     TableShape(table) =>
-      render_table(table, t, scale, theme, rels, table_styles)
-    ChartShape(chart) => render_chart(chart, t, scale, theme)
+      undo_flips(
+        render_table(table, t, scale, theme, rels, table_styles),
+        t,
+        in_flip_h,
+        in_flip_v,
+        scale,
+      )
+    ChartShape(chart) =>
+      undo_flips(
+        render_chart(chart, t, scale, theme),
+        t,
+        in_flip_h,
+        in_flip_v,
+        scale,
+      )
     GroupShape(grp) =>
       render_group(
-        grp, t, rels, slide_num, scale, shape_idx, theme, table_styles, mirrored,
+        grp, t, rels, slide_num, scale, shape_idx, theme, table_styles, in_flip_h,
+        in_flip_v,
       )
     _ => ""
   }
@@ -2169,7 +2204,8 @@ fn render_group(
   shape_idx : Int32,
   theme : @ooxml.ThemeData,
   table_styles : Array[@ooxml.TableStyleDef],
-  mirrored : Bool,
+  in_flip_h : Bool,
+  in_flip_v : Bool,
 ) -> String {
   let nc = grp.children.length()
   if nc == 0 {
@@ -2277,34 +2313,7 @@ fn render_group(
   for ci in 0..<nc {
     let child = grp.children[ci]
     let child_idx = shape_idx * group_child_idx_multiplier + ci
-    if !child.grad_fill.is_none() {
-      defs = defs +
-        render_gradient_def(child.grad_fill, grad_id(slide_num, child_idx))
-    }
-    if !child.patt_fill.is_none() {
-      defs = defs +
-        render_pattern_def(child.patt_fill, patt_id(slide_num, child_idx))
-    }
-    if has_arrow(child.stroke_head_type) {
-      defs = defs +
-        render_arrow_marker(
-          arrow_marker_id(slide_num, child_idx, true),
-          child.stroke_head_type,
-          child.stroke_head_w,
-          child.stroke_head_len,
-          child.stroke,
-        )
-    }
-    if has_arrow(child.stroke_tail_type) {
-      defs = defs +
-        render_arrow_marker(
-          arrow_marker_id(slide_num, child_idx, false),
-          child.stroke_tail_type,
-          child.stroke_tail_w,
-          child.stroke_tail_len,
-          child.stroke,
-        )
-    }
+    defs = defs + render_shape_defs(child, slide_num, child_idx, child_scale)
     children_svg = children_svg +
       render_shape(
         child,
@@ -2314,7 +2323,8 @@ fn render_group(
         child_idx,
         theme,
         table_styles,
-        mirrored=mirrored != (t.flip_h != t.flip_v),
+        in_flip_h=in_flip_h != t.flip_h,
+        in_flip_v=in_flip_v != t.flip_v,
       )
   }
   let defs_section = if defs.is_empty() {
@@ -2468,66 +2478,12 @@ pub fn render_slide_svg(
     defs = defs + fd
   }
   let nbg = bg_shapes.length()
-  for bdi in 0..<nbg {
-    let bs = bg_shapes[bdi]
-    let bs_idx = -(bdi + 1)
-    if !bs.grad_fill.is_none() {
-      defs = defs +
-        render_gradient_def(bs.grad_fill, grad_id(slide_num, bs_idx))
-    }
+  for bi in 0..<nbg {
+    defs = defs + render_shape_defs(bg_shapes[bi], slide_num, -(bi + 1), scale)
   }
   let n = slide.shapes.length()
-  for di in 0..<n {
-    let sh = slide.shapes[di]
-    if !sh.grad_fill.is_none() {
-      defs = defs + render_gradient_def(sh.grad_fill, grad_id(slide_num, di))
-    }
-    if !sh.patt_fill.is_none() {
-      defs = defs + render_pattern_def(sh.patt_fill, patt_id(slide_num, di))
-    }
-    if !sh.stroke_grad_fill.is_none() {
-      defs = defs +
-        render_gradient_def(sh.stroke_grad_fill, stroke_grad_id(slide_num, di))
-    }
-    if !sh.stroke_patt_fill.is_none() {
-      defs = defs +
-        render_pattern_def(sh.stroke_patt_fill, stroke_patt_id(slide_num, di))
-    }
-    if has_arrow(sh.stroke_head_type) {
-      defs = defs +
-        render_arrow_marker(
-          arrow_marker_id(slide_num, di, true),
-          sh.stroke_head_type,
-          sh.stroke_head_w,
-          sh.stroke_head_len,
-          sh.stroke,
-        )
-    }
-    if has_arrow(sh.stroke_tail_type) {
-      defs = defs +
-        render_arrow_marker(
-          arrow_marker_id(slide_num, di, false),
-          sh.stroke_tail_type,
-          sh.stroke_tail_w,
-          sh.stroke_tail_len,
-          sh.stroke,
-        )
-    }
-    if !sh.effects.is_none() {
-      let (eff_def, _) = render_effect_filter(
-        sh.effects,
-        effect_filter_id(slide_num, di),
-        scale,
-      )
-      defs = defs + eff_def
-      if !sh.effects.reflection.is_none() {
-        defs = defs +
-          render_reflection_mask_def(
-            sh.effects.reflection,
-            refl_mask_id(slide_num, di),
-          )
-      }
-    }
+  for i in 0..<n {
+    defs = defs + render_shape_defs(slide.shapes[i], slide_num, i, scale)
   }
   let defs_section = if defs.is_empty() {
     ""

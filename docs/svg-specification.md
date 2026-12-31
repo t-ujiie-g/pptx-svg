@@ -77,7 +77,7 @@ A shape with alt text also gets a `<title>` as the first child of its `<g>` (des
 | `data-ooxml-flip-h` | string | Horizontal flip (`"0"` or `"1"`) |
 | `data-ooxml-flip-v` | string | Vertical flip (`"0"` or `"1"`) |
 
-Flips mirror the geometry, never the text: `flipH` leaves text as it is, `flipV` turns it by 180° around the shape's center, and text inside a flipped group carries an extra `scale(-1,1)` that undoes the group's mirror.
+Flips mirror the geometry, never the text: `flipH` leaves text as it is, `flipV` turns it by 180° around the shape's center, and text inside a flipped group carries an extra `scale(-1,1)` that undoes the group's mirror. A table or chart inside a flipped group is wrapped in a `<g>` that undoes the group's flips, so it stays upright.
 
 ### Solid Fill
 
