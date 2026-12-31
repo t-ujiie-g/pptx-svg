@@ -62,6 +62,8 @@ python3 -m http.server 8765 --directory .
 
 **Lazy slide parse (`g_slides` cache).** `initialize_pptx` fills `g_slides` with empty placeholders (`shapes: []`); the real parse + placeholder inheritance happens on the first `render_slide_svg(idx)`, which caches the resolved `SlideData` and sets `g_parsed[idx]`. Editing exports read `g_slides` directly, so any new editing export that reads the cache **must** route through `with_shape`/`with_run` (which call `ensure_slide_parsed`) or call `ensure_slide_parsed(slide_idx)` itself — otherwise it silently no-ops on a slide that was never rendered (this was the 0.5.10 bug). Don't add per-method `renderSlideSvg()` "ensure parsed" calls in the TS layer; the Wasm boundary is the single source of truth. `resolve_slide_data` also returns the `.rels` of the part the background came from (slide / layout / master); callers store it in `g_bg_rels[idx]` so an inherited `a:blipFill` rId resolves against the right part.
 
+**Shape indices.** A group's child has the composite index `(parent + 1) * group_index_base + child` (base 1000, in `renderer.mbt`); `resolve_shape_location` in `main_edit.mbt` decodes it. The `+ 1` keeps the children of shape 0 apart from the top level.
+
 **Module dependency (no cycles):**
 ```
 main → renderer   → xml, ooxml, ffi
@@ -258,11 +260,16 @@ ChartAxis { ax_id, cross_ax: Int, ax_pos: String, delete, is_val, major_gridline
 | `src/main/moon.pkg` | `pkgtype(kind: "foreign_library")` + `use-js-builtin-string: true` |
 | `lib/index.ts` | Library public API re-exports |
 | `lib/pptx-renderer.ts` | `PptxRenderer` class (core API) |
-| `lib/wasm-compat.ts` | 3-tier Wasm js-string builtins fallback |
+| `lib/wasm-compat.ts` | Wasm instantiation: js-string builtins, or the same functions implemented in JS |
 | `lib/zip.ts` | ZIP extraction and building |
 | `lib/utils.ts` | bytesToBase64, crc32 utilities |
+| `lib/editing-helpers.ts` | Unit conversions and SVG shape lookup for editor UIs (exported) |
 | `lib/font-fallbacks.ts` | Font fallback mappings (customizable via `PptxRendererOptions`) |
-| `lib/emf-converter.ts` | EMF→SVG converter: `EmfPlayer` plays the GDI records in device units (world → window/viewport transforms, clipping, pens/brushes, text, bitmaps). EMF+ records are ignored |
+| `lib/emf-converter.ts` | EMF→SVG converter: `EmfPlayer` plays the GDI records in device units (world → window/viewport transforms, clipping, pens/brushes, text, bitmaps), and hands EMF+ records to `EmfPlusPlayer` when the header isn't marked dual; GDI records then only draw after `GetDC` |
+| `lib/emf-plus.ts` | EMF+ player: state (world/page transforms, containers, clip), drawing records, text. Clips are lists of intersected shapes |
+| `lib/emf-plus-objects.ts` | EMF+ object parsing (brushes, pens, paths, regions, images, fonts) from bounds-checked `Reader`s |
+| `lib/emf-svg.ts` | Matrix/arc helpers and `SvgSink` (elements, `<defs>`, clip paths, output limits) shared by both players |
+| `lib/png.ts` | RGBA → PNG (stored, synchronous) for raw EMF+ bitmaps |
 | `lib/wmf-converter.ts` | Lightweight WMF→SVG converter (vector paths, text, bitmaps) |
 | `docs/svg-specification.md` | SVG output format specification (`data-ooxml-*` attributes) |
 | `web/index.html` | Browser demo UI |
@@ -278,7 +285,7 @@ ChartAxis { ax_id, cross_ax: Int, ax_pos: String, delete, is_val, major_gridline
 | `test_fixtures/fixtures/_ctx.py` | Shared `prs`/`blank` state + cross-module helpers (`nsmap`, `set_fill_xml`) |
 | `test_fixtures/fixtures/slides_NN_*.py` | Per-category slide builders (text basics, fills, shapes, tables, images, charts, misc, chartex, regressions) |
 | `test_fixtures/fixtures/_postprocess.py` | Post-save ZIP patching (OMML, ChartEx, media, WMF) |
-| `test_fixtures/tests/*.test.mjs` | Node `--test` suite split by feature category (structure, text, fills, shapes, tables, images, charts, misc, chartex, emf, wmf, utils, regressions, wasm_compat) |
+| `test_fixtures/tests/*.test.mjs` | Node `--test` suite split by feature category (structure, text, fills, shapes, tables, images, charts, misc, chartex, emf, emf_plus, wmf, utils, regressions, wasm_compat) |
 | `test_fixtures/tests/_helpers.mjs` | Shared test helpers (`expect`, `loadFeatures`, `hasTag`, `findRelTarget`, …) |
 | `test_fixtures/test_node_compat.mjs` | Node.js editing API test suite (shape/text/image CRUD, round-trip export) |
 

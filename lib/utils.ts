@@ -27,3 +27,8 @@ export function crc32(data: Uint8Array): number {
   }
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
+
+/** Drop the `data-ooxml-*` attributes. Text can't match: its quotes are escaped. */
+export function stripDataAttributes(svg: string): string {
+  return svg.replace(/ data-ooxml-[\w-]+="[^"]*"/g, '');
+}

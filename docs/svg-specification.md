@@ -54,7 +54,7 @@ Each shape is rendered as a `<g>` element with these attributes.
 |-----------|------|-------------|--------|
 | `data-ooxml-shape-type` | string | Shape kind | `"autoshape"`, `"picture"`, `"chart"`, `"table"`, `"group"` |
 | `data-ooxml-geom` | string | Geometry preset | `"rect"`, `"ellipse"`, `"roundRect"`, `"line"`, `"custGeom"`, connector names, etc. |
-| `data-ooxml-shape-idx` | int | Shape index in slide | 0-based |
+| `data-ooxml-shape-idx` | int | Shape index in slide | 0-based; in a group `(parent + 1) * 1000 + child` |
 | `data-ooxml-ph-type` | string | Placeholder type | `"ctrTitle"`, `"body"`, `"sldNum"`, `"ftr"`, `"dt"`, etc. |
 | `data-ooxml-ph-idx` | int | Placeholder index | integer |
 | `data-ooxml-nv-id` | int | `p:cNvPr` id (animations and connectors refer to it) | absent if none |
@@ -432,7 +432,7 @@ Data-only preservation for round-trip. Not rendered visually in SVG.
 
 ## Round-Trip Workflow
 
-1. **Render**: `renderer.renderSlideSvg(0)` returns SVG with `data-ooxml-*` attributes
+1. **Render**: `renderer.renderSlideSvg(0)` returns SVG with `data-ooxml-*` attributes (not with `{ dataAttributes: false }`, which is for display only)
 2. **Edit**: Modify the SVG (change text content, move shapes, alter fills)
 3. **Update**: `renderer.updateSlideFromSvg(0, editedSvg)` parses `data-ooxml-*` back into internal data
 4. **Export**: `renderer.exportPptx()` generates a valid .pptx file

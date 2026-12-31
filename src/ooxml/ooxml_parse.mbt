@@ -1978,7 +1978,7 @@ pub fn parse_slide(
 
 ///|
 /// Parse all background fills from p:cSld children.
-pub fn parse_bg_fills_from_csld(
+fn parse_bg_fills_from_csld(
   csld_ch : Array[@xml.XmlNode],
   theme : ThemeData,
 ) -> (Color, GradientFill, BlipFill, PatternFill) {

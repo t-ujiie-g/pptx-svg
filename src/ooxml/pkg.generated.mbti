@@ -29,8 +29,6 @@ pub let default_stroke_w : Int32
 
 pub let emu_per_hundredth_pt : Int32
 
-pub let emu_per_pt : Int32
-
 pub fn extract_clr_map_ovr_from_nodes(Array[@xml.XmlNode]) -> ColorMap?
 
 pub fn find_rel(Array[Relationship], String) -> Relationship?
@@ -43,13 +41,9 @@ pub fn max_nv_id(Array[Shape]) -> Int32
 
 pub let max_outline_levels : Int32
 
-pub fn parse_bg_fills_from_csld(Array[@xml.XmlNode], ThemeData) -> (Color, GradientFill, BlipFill, PatternFill)
-
 pub fn parse_chart_xml(String, ThemeData) -> ChartData
 
 pub fn parse_chartex_xml(String, ThemeData) -> ChartData
-
-pub fn parse_clr_map_from_node(@xml.XmlNode) -> ColorMap
 
 pub fn parse_connector_geom(String, Array[Int32]) -> ShapeGeom
 
@@ -74,8 +68,6 @@ pub fn parse_slide_master(String, ThemeData) -> SlideMasterData
 pub fn parse_slide_size(String) -> SlideSize
 
 pub fn parse_table_styles(String, ThemeData) -> Array[TableStyleDef]
-
-pub fn parse_text_style_group(@xml.XmlNode, ThemeData) -> TextStyleGroup
 
 pub fn parse_theme(String) -> ThemeData
 

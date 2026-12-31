@@ -13,7 +13,7 @@ This guide describes how to build an interactive PPTX editor UI using pptx-svg's
 | `updateShapesTransform(slideIdx, items)` | Atomically update several shapes' transforms as one undo step, returns `OK:<count>` |
 | `updateShapeText(slideIdx, shapeIdx, paraIdx, runIdx, text)` | Update text content, returns re-rendered SVG |
 | `updateShapeFill(slideIdx, shapeIdx, r, g, b)` | Update solid fill color, returns re-rendered SVG |
-| `deleteShape(slideIdx, shapeIdx)` | Delete a shape by index (supports group children via composite index) |
+| `deleteShape(slideIdx, shapeIdx)` | Delete a shape by index (for a group's child, see [group children](#group-children)) |
 | `addShape(slideIdx, geomType, x, y, cx, cy, fillR, fillG, fillB)` | Add a basic shape (rect/ellipse/roundRect/line), returns `OK:<index>` |
 | `duplicateShape(slideIdx, shapeIdx, dxEmu?, dyEmu?)` | Duplicate a shape with offset, returns `OK:<index>` |
 | `getShapeSpec(slideIdx, shapeIdx)` | Copy a shape to a portable JSON spec (media inlined), returns spec or `ERROR:...` |
@@ -112,6 +112,15 @@ const g = findShapeElement(svgElement, 0);
 const transform = getShapeTransform(g);  // { x, y, cx, cy, rot } in EMU
 const scale = getSlideScale(svgElement); // EMU per pixel
 ```
+
+### Group children
+
+A shape inside a group is addressed by one number, `(parent + 1) * 1000 + child`: the
+children of shape 0 are 1000, 1001, …, those of shape 2 are 3000, 3001, …, and the rule
+repeats for nested groups. Read it from `data-ooxml-shape-idx` on the shape's `<g>` instead
+of computing it. (Before 0.7.0 it was `parent * 1000 + child`, which was ambiguous for the
+children of shape 0.) Indices are 32-bit, so a shape inside three or more nested
+groups may not be addressable.
 
 ## Recommended Pattern: Preview + Commit
 

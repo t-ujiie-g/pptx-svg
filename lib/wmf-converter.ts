@@ -1,9 +1,9 @@
 /** WMF (standard or placeable) → SVG for the records PowerPoint uses: paths, pens/brushes, text, bitmaps. */
 
+import { cleanText, escapeXml } from './emf-svg.js';
+import { bytesToBase64 } from './utils.js';
+
 const META_EOF                  = 0x0000;
-const META_SETBKCOLOR           = 0x0201;
-const META_SETBKMODE            = 0x0102;
-const META_SETMAPMODE           = 0x0103;
 const META_SETPOLYFILLMODE      = 0x0106;
 const META_SETTEXTCOLOR         = 0x0209;
 const META_SETWINDOWORG         = 0x020B;
@@ -22,6 +22,10 @@ const META_CHORD                = 0x0830;
 const META_CREATEPENINDIRECT    = 0x02FA;
 const META_CREATEBRUSHINDIRECT  = 0x02FC;
 const META_CREATEFONTINDIRECT   = 0x02FB;
+const META_CREATEPALETTE       = 0x00F7;
+const META_CREATEPATTERNBRUSH  = 0x01F9;
+const META_DIBCREATEPATTERNBRUSH = 0x0142;
+const META_CREATEREGION        = 0x06FF;
 const META_SELECTOBJECT         = 0x012D;
 const META_DELETEOBJECT         = 0x01F0;
 const META_SAVEDC               = 0x001E;
@@ -30,10 +34,10 @@ const META_EXTTEXTOUT           = 0x0A32;
 const META_TEXTOUT              = 0x0521;
 const META_STRETCHDIB           = 0x0F43;
 const META_DIBSTRETCHBLT        = 0x0B41;
-const META_ESCAPE               = 0x0626;
 
 // Placeable WMF magic
 const PLACEABLE_KEY = 0x9AC6CDD7;
+const BMP_HEADER_SIZE = 14;
 
 interface WmfPen {
   style: number;  // 0=solid, 1=dash, 5=null
@@ -53,12 +57,13 @@ interface WmfFont {
   faceName: string;
 }
 
-type WmfObject = WmfPen | WmfBrush | WmfFont;
+/** An object that is not drawn with, but takes up an index. */
+type WmfUnsupported = Record<string, never>;
+
+type WmfObject = WmfPen | WmfBrush | WmfFont | WmfUnsupported;
 
 interface WmfState {
   textColor: string;
-  bgColor: string;
-  bgMode: number;   // 1=TRANSPARENT, 2=OPAQUE
   pen: WmfPen;
   brush: WmfBrush;
   font: WmfFont;
@@ -82,8 +87,6 @@ function defaultFont(): WmfFont {
 function cloneState(s: WmfState): WmfState {
   return {
     textColor: s.textColor,
-    bgColor: s.bgColor,
-    bgMode: s.bgMode,
     pen: { ...s.pen },
     brush: { ...s.brush },
     font: { ...s.font },
@@ -105,9 +108,77 @@ function hex2(n: number): string {
   return n.toString(16).padStart(2, '0');
 }
 
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+function fillAttr({ brush }: WmfState): string {
+  return `fill="${brush.style === 1 ? 'none' : brush.color}"`;
+}
+
+function fillRuleAttr({ fillMode }: WmfState): string {
+  return fillMode === 1 ? ' fill-rule="evenodd"' : '';
+}
+
+function strokeAttr({ pen }: WmfState): string {
+  return `stroke="${pen.style === 5 ? 'none' : pen.color}" stroke-width="${pen.width}"`;
+}
+
+/** `count` points (x, y as int16) as path data, each followed by a space. */
+function pointsPath(dv: DataView, at: number, count: number): string {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    d += `${i === 0 ? 'M' : 'L'}${dv.getInt16(at + i * 4, true)} ${dv.getInt16(at + i * 4 + 2, true)} `;
+  }
+  return d;
+}
+
+/** Path data for an int16 count and its points, as many as the record holds. */
+function countedPointsPath(dv: DataView, at: number, recEnd: number): string {
+  const capacity = Math.floor((recEnd - (at + 2)) / 4);
+  return pointsPath(dv, at + 2, Math.min(dv.getInt16(at, true), capacity));
+}
+
+/** The one-byte characters in [from, to), up to the first NUL. */
+function readText(dv: DataView, from: number, to: number): string {
+  let text = '';
+  for (let i = from; i < to; i++) {
+    const ch = dv.getUint8(i);
+    if (ch === 0) break;
+    text += String.fromCharCode(ch);
+  }
+  return text;
+}
+
+function textElement({ font, textColor }: WmfState, x: number, y: number, text: string): string {
+  return `<text x="${x}" y="${y}" ` +
+    `font-family="${escapeXml(cleanText(font.faceName))}" font-size="${font.height}" ` +
+    `font-weight="${font.weight >= 700 ? 'bold' : 'normal'}" font-style="${font.italic ? 'italic' : 'normal'}" ` +
+    `fill="${textColor}">${escapeXml(cleanText(text))}</text>`;
+}
+
+/** An `<image>` for the source size and origin, the destination and the DIB at `at`, or "". */
+function dibElement(data: Uint8Array, dv: DataView, at: number, recEnd: number): string {
+  // int16 fields: srcH, srcW, ySrc, xSrc, destH, destW, yDest, xDest. The source is not cropped.
+  const h = Math.abs(dv.getInt16(at + 8, true));
+  const w = Math.abs(dv.getInt16(at + 10, true));
+  const y = dv.getInt16(at + 12, true);
+  const x = dv.getInt16(at + 14, true);
+  const dibStart = at + 16;
+  const dibSize = recEnd - dibStart;
+  if (dibSize <= 12 || w === 0 || h === 0) return '';
+
+  const headerSize = dv.getUint32(dibStart, true);
+  if (headerSize < 12 || headerSize > dibSize) return '';
+  const bitCount = dv.getUint16(dibStart + 14, true);
+  let paletteEntries = headerSize >= 36 ? dv.getUint32(dibStart + 32, true) : 0;
+  if (paletteEntries === 0 && bitCount <= 8) paletteEntries = 1 << bitCount;
+  const pixelOffset = headerSize + paletteEntries * 4;
+  if (dibSize <= pixelOffset) return '';
+
+  const bmp = new Uint8Array(BMP_HEADER_SIZE + dibSize);
+  const bmpDv = new DataView(bmp.buffer);
+  bmp[0] = 0x42; bmp[1] = 0x4D; // "BM"
+  bmpDv.setUint32(2, bmp.length, true);
+  bmpDv.setUint32(10, BMP_HEADER_SIZE + pixelOffset, true);
+  bmp.set(data.subarray(dibStart, recEnd), BMP_HEADER_SIZE);
+  return `<image x="${x}" y="${y}" width="${w}" height="${h}" href="data:image/bmp;base64,${bytesToBase64(bmp)}" />`;
 }
 
 /** Convert WMF bytes to SVG markup, or "" if they can't be parsed. */
@@ -159,8 +230,6 @@ function parseWmf(data: Uint8Array): string {
 
   const state: WmfState = {
     textColor: '#000000',
-    bgColor: '#ffffff',
-    bgMode: 2,
     pen: defaultPen(),
     brush: defaultBrush(),
     font: defaultFont(),
@@ -200,20 +269,8 @@ function parseWmf(data: Uint8Array): string {
         winExtCx = dv.getInt16(p + 2, true);
         break;
 
-      case META_SETMAPMODE:
-        // Only the window org/ext are honoured, whatever the mapping mode.
-        break;
-
       case META_SETTEXTCOLOR:
         state.textColor = colorFromRGB(dv, p);
-        break;
-
-      case META_SETBKCOLOR:
-        state.bgColor = colorFromRGB(dv, p);
-        break;
-
-      case META_SETBKMODE:
-        state.bgMode = dv.getInt16(p, true);
         break;
 
       case META_SETPOLYFILLMODE:
@@ -232,7 +289,7 @@ function parseWmf(data: Uint8Array): string {
         if (state.pen.style !== 5) {
           svgParts.push(
             `<line x1="${state.curX}" y1="${state.curY}" x2="${lx}" y2="${ly}" ` +
-            `stroke="${state.pen.color}" stroke-width="${state.pen.width}" />`
+            `${strokeAttr(state)} />`
           );
         }
         state.curX = lx;
@@ -246,11 +303,9 @@ function parseWmf(data: Uint8Array): string {
         const rr = dv.getInt16(p + 2, true);
         const rt = dv.getInt16(p + 4, true);
         const rl = dv.getInt16(p + 6, true);
-        const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-        const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
         svgParts.push(
           `<rect x="${rl}" y="${rt}" width="${rr - rl}" height="${rb - rt}" ` +
-          `fill="${fill}" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+          `${fillAttr(state)} ${strokeAttr(state)} />`
         );
         break;
       }
@@ -265,12 +320,10 @@ function parseWmf(data: Uint8Array): string {
         const rl = dv.getInt16(p + 10, true);
         const rx = Math.abs(ex) / 2;
         const ry = Math.abs(ey) / 2;
-        const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-        const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
         svgParts.push(
           `<rect x="${rl}" y="${rt}" width="${rr - rl}" height="${rb - rt}" ` +
           `rx="${rx}" ry="${ry}" ` +
-          `fill="${fill}" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+          `${fillAttr(state)} ${strokeAttr(state)} />`
         );
         break;
       }
@@ -285,54 +338,29 @@ function parseWmf(data: Uint8Array): string {
         const ecy = (et + eb) / 2;
         const erx = (er - el) / 2;
         const ery = (eb - et) / 2;
-        const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-        const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
         svgParts.push(
           `<ellipse cx="${ecx}" cy="${ecy}" rx="${erx}" ry="${ery}" ` +
-          `fill="${fill}" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+          `${fillAttr(state)} ${strokeAttr(state)} />`
         );
         break;
       }
 
       case META_POLYGON: {
         // Parameters: NumberOfPoints(int16), Points[](int16 pairs)
-        const declared = dv.getInt16(p, true);
-        const recEnd = offset + recSizeBytes;
-        const capacity = Math.max(0, Math.floor((recEnd - (p + 2)) / 4));
-        const nPts = Math.min(Math.max(0, declared), capacity);
-        if (nPts > 0) {
-          let d = '';
-          for (let i = 0; i < nPts; i++) {
-            const px = dv.getInt16(p + 2 + i * 4, true);
-            const py = dv.getInt16(p + 4 + i * 4, true);
-            d += `${i === 0 ? 'M' : 'L'}${px} ${py} `;
-          }
-          d += 'Z';
-          const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-          const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
-          const fillRule = state.fillMode === 1 ? ' fill-rule="evenodd"' : '';
+        const d = countedPointsPath(dv, p, offset + recSizeBytes);
+        if (d) {
           svgParts.push(
-            `<path d="${d.trim()}" fill="${fill}"${fillRule} stroke="${stroke}" stroke-width="${state.pen.width}" />`
+            `<path d="${d}Z" ${fillAttr(state)}${fillRuleAttr(state)} ${strokeAttr(state)} />`
           );
         }
         break;
       }
 
       case META_POLYLINE: {
-        const declared = dv.getInt16(p, true);
-        const recEnd = offset + recSizeBytes;
-        const capacity = Math.max(0, Math.floor((recEnd - (p + 2)) / 4));
-        const nPts = Math.min(Math.max(0, declared), capacity);
-        if (nPts > 0) {
-          let d = '';
-          for (let i = 0; i < nPts; i++) {
-            const px = dv.getInt16(p + 2 + i * 4, true);
-            const py = dv.getInt16(p + 4 + i * 4, true);
-            d += `${i === 0 ? 'M' : 'L'}${px} ${py} `;
-          }
-          const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
+        const d = countedPointsPath(dv, p, offset + recSizeBytes);
+        if (d) {
           svgParts.push(
-            `<path d="${d.trim()}" fill="none" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+            `<path d="${d.trim()}" fill="none" ${strokeAttr(state)} />`
           );
         }
         break;
@@ -359,20 +387,12 @@ function parseWmf(data: Uint8Array): string {
         let d = '';
         for (let poly = 0; poly < declaredPolys; poly++) {
           const cnt = counts[poly];
-          for (let i = 0; i < cnt; i++) {
-            const px = dv.getInt16(off, true);
-            const py = dv.getInt16(off + 2, true);
-            d += `${i === 0 ? 'M' : 'L'}${px} ${py} `;
-            off += 4;
-          }
-          d += 'Z ';
+          d += pointsPath(dv, off, cnt) + 'Z ';
+          off += cnt * 4;
         }
         if (d) {
-          const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-          const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
-          const fillRule = state.fillMode === 1 ? ' fill-rule="evenodd"' : '';
           svgParts.push(
-            `<path d="${d.trim()}" fill="${fill}"${fillRule} stroke="${stroke}" stroke-width="${state.pen.width}" />`
+            `<path d="${d.trim()}" ${fillAttr(state)}${fillRuleAttr(state)} ${strokeAttr(state)} />`
           );
         }
         break;
@@ -406,23 +426,21 @@ function parseWmf(data: Uint8Array): string {
           if (sweep < 0) sweep += Math.PI * 2;
           const largeArc = sweep > Math.PI ? 1 : 0;
 
-          const fill = state.brush.style === 1 ? 'none' : state.brush.color;
-          const stroke = state.pen.style === 5 ? 'none' : state.pen.color;
 
           if (recFunc === META_ARC) {
             svgParts.push(
               `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)} A${arx} ${ary} 0 ${largeArc} 1 ${ex2.toFixed(1)} ${ey2.toFixed(1)}" ` +
-              `fill="none" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+              `fill="none" ${strokeAttr(state)} />`
             );
           } else if (recFunc === META_PIE) {
             svgParts.push(
               `<path d="M${acx} ${acy} L${sx.toFixed(1)} ${sy.toFixed(1)} A${arx} ${ary} 0 ${largeArc} 1 ${ex2.toFixed(1)} ${ey2.toFixed(1)} Z" ` +
-              `fill="${fill}" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+              `${fillAttr(state)} ${strokeAttr(state)} />`
             );
           } else {
             svgParts.push(
               `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)} A${arx} ${ary} 0 ${largeArc} 1 ${ex2.toFixed(1)} ${ey2.toFixed(1)} Z" ` +
-              `fill="${fill}" stroke="${stroke}" stroke-width="${state.pen.width}" />`
+              `${fillAttr(state)} ${strokeAttr(state)} />`
             );
           }
         }
@@ -459,14 +477,7 @@ function parseWmf(data: Uint8Array): string {
         const fontWeight = dv.getUint16(p + 8, true);
         const fontItalic = dv.getUint8(p + 10) !== 0;
         // Underline through pitch (+11..+17) are ignored.
-        let faceName = '';
-        const nameStart = p + 18;
-        const nameEnd = offset + recSizeBytes;
-        for (let i = nameStart; i < nameEnd; i++) {
-          const ch = dv.getUint8(i);
-          if (ch === 0) break;
-          faceName += String.fromCharCode(ch);
-        }
+        const faceName = readText(dv, p + 18, offset + recSizeBytes);
         const idx = allocateObject(objects, nextObjIdx, maxObjects);
         nextObjIdx = idx + 1;
         objects.set(idx, {
@@ -475,6 +486,16 @@ function parseWmf(data: Uint8Array): string {
           italic: fontItalic,
           faceName: faceName || 'Arial',
         } as WmfFont);
+        break;
+      }
+
+      case META_CREATEPALETTE:
+      case META_CREATEPATTERNBRUSH:
+      case META_DIBCREATEPATTERNBRUSH:
+      case META_CREATEREGION: {
+        const idx = allocateObject(objects, nextObjIdx, maxObjects);
+        nextObjIdx = idx + 1;
+        objects.set(idx, {});
         break;
       }
 
@@ -518,26 +539,13 @@ function parseWmf(data: Uint8Array): string {
         // Parameters: StringLength(int16), String(bytes), Y(int16), X(int16)
         const nChars = dv.getInt16(p, true);
         if (nChars > 0) {
-          let text = '';
-          for (let i = 0; i < nChars; i++) {
-            const ch = dv.getUint8(p + 2 + i);
-            if (ch === 0) break;
-            text += String.fromCharCode(ch);
-          }
+          const text = readText(dv, p + 2, p + 2 + nChars);
           // Y and X follow the string (padded to word boundary)
           const strBytes = nChars + (nChars % 2); // pad to even
           const ty = dv.getInt16(p + 2 + strBytes, true);
           const tx = dv.getInt16(p + 4 + strBytes, true);
           if (text.trim()) {
-            const fontSize = state.font.height;
-            const fontWeight = state.font.weight >= 700 ? 'bold' : 'normal';
-            const fontStyle = state.font.italic ? 'italic' : 'normal';
-            svgParts.push(
-              `<text x="${tx}" y="${ty}" ` +
-              `font-family="${escapeXml(state.font.faceName)}" font-size="${fontSize}" ` +
-              `font-weight="${fontWeight}" font-style="${fontStyle}" ` +
-              `fill="${state.textColor}">${escapeXml(text)}</text>`
-            );
+            svgParts.push(textElement(state, tx, ty, text));
           }
         }
         break;
@@ -554,22 +562,9 @@ function parseWmf(data: Uint8Array): string {
         const strOff = p + 8 + (hasRect ? 8 : 0);
 
         if (nChars > 0 && strOff + nChars <= offset + recSizeBytes) {
-          let text = '';
-          for (let i = 0; i < nChars; i++) {
-            const ch = dv.getUint8(strOff + i);
-            if (ch === 0) break;
-            text += String.fromCharCode(ch);
-          }
+          const text = readText(dv, strOff, strOff + nChars);
           if (text.trim()) {
-            const fontSize = state.font.height;
-            const fontWeight = state.font.weight >= 700 ? 'bold' : 'normal';
-            const fontStyle = state.font.italic ? 'italic' : 'normal';
-            svgParts.push(
-              `<text x="${etx}" y="${ety}" ` +
-              `font-family="${escapeXml(state.font.faceName)}" font-size="${fontSize}" ` +
-              `font-weight="${fontWeight}" font-style="${fontStyle}" ` +
-              `fill="${state.textColor}">${escapeXml(text)}</text>`
-            );
+            svgParts.push(textElement(state, etx, ety, text));
           }
         }
         break;
@@ -577,65 +572,10 @@ function parseWmf(data: Uint8Array): string {
 
       case META_STRETCHDIB:
       case META_DIBSTRETCHBLT: {
-        // META_STRETCHDIB: dwRop(4), colorUsage, srcH, srcW, ySrc, xSrc, destH, destW, yDest, xDest,
-        // then the DIB; META_DIBSTRETCHBLT is the same without colorUsage (all 2 bytes).
-        let dibParamOff = p;
-        dibParamOff += 4; // skip dwRop
-        if (recFunc === META_STRETCHDIB) dibParamOff += 2; // skip ColorUsage
-        // SrcH, SrcW, YSrc, XSrc (skip)
-        dibParamOff += 8;
-        const destH = dv.getInt16(dibParamOff, true);
-        const destW = dv.getInt16(dibParamOff + 2, true);
-        const yDest = dv.getInt16(dibParamOff + 4, true);
-        const xDest = dv.getInt16(dibParamOff + 6, true);
-        dibParamOff += 8;
-
-        const dibStart = dibParamOff;
-        const dibEnd = offset + recSizeBytes;
-        const dibSize = dibEnd - dibStart;
-
-        if (dibSize > 12 && Math.abs(destW) > 0 && Math.abs(destH) > 0) {
-          // Read BITMAPINFOHEADER size to split header from bits
-          const biSize = dv.getUint32(dibStart, true);
-          if (biSize >= 12 && biSize <= dibSize) {
-            const biBitCount = dv.getUint16(dibStart + 14, true);
-            const biClrUsed = biSize >= 36 ? dv.getUint32(dibStart + 32, true) : 0;
-            let paletteEntries = biClrUsed;
-            if (paletteEntries === 0 && biBitCount <= 8) {
-              paletteEntries = 1 << biBitCount;
-            }
-            const paletteSize = paletteEntries * 4;
-            const bmiSize = biSize + paletteSize;
-            const bitsSize = dibSize - bmiSize;
-
-            if (bitsSize > 0) {
-              const bmpFileSize = 14 + dibSize;
-              const bmp = new Uint8Array(bmpFileSize);
-              const bmpDv = new DataView(bmp.buffer);
-              bmp[0] = 0x42; bmp[1] = 0x4D; // "BM"
-              bmpDv.setUint32(2, bmpFileSize, true);
-              bmpDv.setUint32(10, 14 + bmiSize, true);
-              bmp.set(data.subarray(dibStart, dibEnd), 14);
-
-              let binary = '';
-              for (let i = 0; i < bmp.length; i++) binary += String.fromCharCode(bmp[i]);
-              const b64 = btoa(binary);
-
-              const w = Math.abs(destW);
-              const h = Math.abs(destH);
-              svgParts.push(
-                `<image x="${xDest}" y="${yDest}" width="${w}" height="${h}" ` +
-                `href="data:image/bmp;base64,${b64}" />`
-              );
-            }
-          }
-        }
+        const image = dibElement(data, dv, recFunc === META_STRETCHDIB ? p + 6 : p + 4, offset + recSizeBytes);
+        if (image) svgParts.push(image);
         break;
       }
-
-      case META_ESCAPE:
-        // Skip escape records (printer-specific)
-        break;
     }
 
     offset += recSizeBytes;

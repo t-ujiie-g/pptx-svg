@@ -49,7 +49,19 @@ let image_placeholder_fill : String = "#dddddd"
 let table_border_color : String = "#999999" // fallback when no border color specified
 
 ///|
-let group_child_idx_multiplier : Int32 = 1000 // child_idx = shape_idx * 1000 + ci
+/// Radix of the composite indices that address shapes inside groups.
+pub let group_index_base : Int32 = 1000
+
+///|
+/// Composite index of a group's child: `(parent + 1) * 1000 + child`, so that it never equals
+/// a top-level index. Below 0 (master/layout shapes) it counts down, for unique ids only.
+fn group_child_idx(parent : Int32, child : Int32) -> Int32 {
+  if parent < 0 {
+    parent * group_index_base - child
+  } else {
+    (parent + 1) * group_index_base + child
+  }
+}
 
 ///|
 let baseline_shift_extra_numer : Int32 = 2 // extra spacing for super/subscript = font_px * numer / denom
@@ -2312,7 +2324,7 @@ fn render_group(
   let mut children_svg = ""
   for ci in 0..<nc {
     let child = grp.children[ci]
-    let child_idx = shape_idx * group_child_idx_multiplier + ci
+    let child_idx = group_child_idx(shape_idx, ci)
     defs = defs + render_shape_defs(child, slide_num, child_idx, child_scale)
     children_svg = children_svg +
       render_shape(

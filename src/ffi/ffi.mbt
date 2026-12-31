@@ -24,14 +24,6 @@ pub fn ffi_char_code_to_str(code : Int32) -> String = "pptx_ffi" "char_code_to_s
 pub fn ffi_log(msg : String) -> Unit = "pptx_ffi" "log"
 
 ///|
-/// Log a warning message to the browser console.
-pub fn ffi_warn(msg : String) -> Unit = "pptx_ffi" "warn"
-
-///|
-/// Log an error message to the browser console.
-pub fn ffi_error(msg : String) -> Unit = "pptx_ffi" "error"
-
-///|
 /// Get the current date as a locale-formatted short-date string (host's
 /// `new Date().toLocaleDateString()`). Used to fill auto-updating date
 /// placeholders (`<a:fld type="datetime1">`). Returns "" if unavailable.

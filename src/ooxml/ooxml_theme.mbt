@@ -154,7 +154,7 @@ fn get_attr_or(node : @xml.XmlNode, name : String, default : String) -> String {
 
 ///|
 /// Parse a ColorMap from XML node attributes (e.g. `<p:clrMap bg1="dk1" .../>`).
-pub fn parse_clr_map_from_node(node : @xml.XmlNode) -> ColorMap {
+fn parse_clr_map_from_node(node : @xml.XmlNode) -> ColorMap {
   let d = ColorMap::default()
   {
     bg1: get_attr_or(node, "bg1", d.bg1),
@@ -358,7 +358,7 @@ fn parse_level_defaults(
 
 ///|
 /// Parse a text style group (e.g. p:titleStyle) into TextStyleGroup.
-pub fn parse_text_style_group(
+fn parse_text_style_group(
   node : @xml.XmlNode,
   theme : ThemeData,
 ) -> TextStyleGroup {

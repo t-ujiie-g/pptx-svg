@@ -1007,8 +1007,8 @@ fn serialize_effect_lst(eff : @ooxml.EffectList) -> String {
     let attrs = xml_int_attr("blurRad", os.blur_rad) +
       xml_int_attr("dist", os.dist) +
       xml_int_attr("dir", os.dir) +
-      xml_int_attr_ne("sx", os.sx, 100000) +
-      xml_int_attr_ne("sy", os.sy, 100000) +
+      xml_int_attr_ne("sx", os.sx, @ooxml.pct_100) +
+      xml_int_attr_ne("sy", os.sy, @ooxml.pct_100) +
       (if !os.algn.is_empty() { " algn=\"" + os.algn + "\"" } else { "" }) +
       (if !os.rot_with_shape { " rotWithShape=\"0\"" } else { "" })
     inner = inner +
@@ -1049,11 +1049,11 @@ fn serialize_effect_lst(eff : @ooxml.EffectList) -> String {
     let attrs = xml_int_attr("blurRad", r.blur_rad) +
       xml_int_attr("dist", r.dist) +
       xml_int_attr("dir", r.dir) +
-      xml_int_attr_ne("stA", r.st_alpha, 100000) +
+      xml_int_attr_ne("stA", r.st_alpha, @ooxml.pct_100) +
       xml_int_attr("endA", r.end_alpha) +
       xml_int_attr("fadeDir", r.fade_dir) +
-      xml_int_attr_ne("sx", r.sx, 100000) +
-      xml_int_attr_ne("sy", r.sy, 100000) +
+      xml_int_attr_ne("sx", r.sx, @ooxml.pct_100) +
+      xml_int_attr_ne("sy", r.sy, @ooxml.pct_100) +
       (if !r.algn.is_empty() { " algn=\"" + r.algn + "\"" } else { "" }) +
       (if !r.rot_with_shape { " rotWithShape=\"0\"" } else { "" })
     inner = inner + "<a:reflection" + attrs + "/>"
@@ -1168,16 +1168,7 @@ fn serialize_eff_color(c : @ooxml.Color) -> String {
   if c.is_none() {
     ""
   } else {
-    let hex = c.to_hex_rgb()
-    if c.alpha < 255 {
-      "<a:srgbClr val=\"" +
-      hex +
-      "\"><a:alpha val=\"" +
-      int_to_str(c.alpha * 100000 / 255) +
-      "\"/></a:srgbClr>"
-    } else {
-      "<a:srgbClr val=\"" + hex + "\"/>"
-    }
+    serialize_color_inner(c)
   }
 }
 

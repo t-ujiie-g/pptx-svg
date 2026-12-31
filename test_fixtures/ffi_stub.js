@@ -10,8 +10,6 @@ globalThis.pptx_ffi = {
   get_entry_list: () => "",
   get_file_base64: () => "",
   log: (msg) => console.log(msg),
-  warn: (msg) => console.warn(msg),
-  error: (msg) => console.error(msg),
   math_sin: Math.sin,
   math_cos: Math.cos,
   math_atan2: Math.atan2,

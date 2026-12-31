@@ -1,6 +1,6 @@
 export { PptxRenderer } from './pptx-renderer.js';
 export type {
-  MeasureTextFn, PptxRendererOptions, LogLevel, SlideComment, CommentAuthor,
+  MeasureTextFn, PptxRendererOptions, RenderSlideOptions, LogLevel, SlideComment, CommentAuthor,
   HistoryResult, TextLayout, TextLine, TextRunBox, GlyphBox, TextHit, ShapeSpec,
 } from './pptx-renderer.js';
 export { DEFAULT_FONT_FALLBACKS } from './font-fallbacks.js';
