@@ -333,3 +333,52 @@ hidden = slide107.shapes.add_shape(1, Inches(5), Inches(1), Inches(3), Inches(1.
 hidden.name = "Hidden"
 hidden.text_frame.text = "Hidden text"
 hidden._element.find(f".//{{{ns_p}}}cNvPr").set("hidden", "1")
+
+# ── Slide 108: flipped text, empty autofit box, fonts per kind of letter ──────
+# Text in flipped shapes and groups is never mirrored, a thin bar with an empty
+# spAutoFit body keeps its height, and each letter is written in the run's font
+# for its kind (Latin / East Asian / symbol).
+slide108 = prs.slides.add_slide(blank)
+
+
+def fidelity_sp(sp_id, name, xfrm, prst="rect", body_pr="<a:bodyPr/>", runs=""):
+    return (
+        f'<p:sp xmlns:p="{ns_p}" xmlns:a="{ns_a}"><p:nvSpPr><p:cNvPr id="{sp_id}" name="{name}"/>'
+        f'<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}<a:prstGeom prst="{prst}"><a:avLst/></a:prstGeom>'
+        f'<a:solidFill><a:srgbClr val="DDEEFF"/></a:solidFill></p:spPr>'
+        f'<p:txBody>{body_pr}<a:lstStyle/><a:p>{runs}</a:p></p:txBody></p:sp>')
+
+
+def fidelity_run(text, fonts=""):
+    return f'<a:r><a:rPr lang="en-US" sz="1800">{fonts}</a:rPr><a:t>{text}</a:t></a:r>'
+
+
+fidelity_fonts = ('<a:latin typeface="Arial"/><a:ea typeface="MS Mincho"/>'
+                  '<a:cs typeface="Tahoma"/><a:sym typeface="Wingdings"/>')
+group108 = (
+    f'<p:grpSp xmlns:p="{ns_p}" xmlns:a="{ns_a}"><p:nvGrpSpPr><p:cNvPr id="10800" name="FlippedGroup"/>'
+    '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm flipH="1"><a:off x="457200" y="457200"/>'
+    '<a:ext cx="5486400" cy="1828800"/><a:chOff x="457200" y="457200"/><a:chExt cx="5486400" cy="1828800"/>'
+    '</a:xfrm></p:grpSpPr>'
+    + fidelity_sp(10801, "InGroup", '<a:xfrm><a:off x="457200" y="457200"/><a:ext cx="2286000" cy="914400"/></a:xfrm>',
+                  runs=fidelity_run("In group"))
+    + fidelity_sp(10802, "InGroupRotated",
+                  '<a:xfrm rot="1800000"><a:off x="3200400" y="914400"/><a:ext cx="2286000" cy="914400"/></a:xfrm>',
+                  runs=fidelity_run("Rotated"))
+    + '</p:grpSp>')
+spTree108 = slide108.shapes._spTree
+for xml in (
+    group108,
+    fidelity_sp(10803, "FlippedPentagon",
+                '<a:xfrm flipH="1"><a:off x="457200" y="2743200"/><a:ext cx="2743200" cy="1371600"/></a:xfrm>',
+                prst="homePlate", runs=fidelity_run("Pentagon")),
+    fidelity_sp(10804, "ThinBar",
+                '<a:xfrm><a:off x="457200" y="4572000"/><a:ext cx="2743200" cy="50800"/></a:xfrm>',
+                body_pr="<a:bodyPr><a:spAutoFit/></a:bodyPr>", runs='<a:endParaRPr lang="en-US"/>'),
+    fidelity_sp(10805, "Fonts",
+                '<a:xfrm><a:off x="457200" y="5029200"/><a:ext cx="6858000" cy="914400"/></a:xfrm>',
+                body_pr='<a:bodyPr wrap="none"/>',
+                runs=(fidelity_run("Opening", fidelity_fonts) + fidelity_run("営業時間", fidelity_fonts)
+                      + fidelity_run("ABC 営業", fidelity_fonts) + fidelity_run("\uf0fc", fidelity_fonts))),
+):
+    spTree108.append(etree.fromstring(xml))

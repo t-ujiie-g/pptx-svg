@@ -881,6 +881,7 @@ pub fn parse_svg_to_slide(svg_string : String) -> @ooxml.SlideData {
         transition_xml: "",
         timing_xml: "",
         hidden: false,
+        show_master_sp: true,
         bg_inherited: false,
       }
   }
@@ -888,6 +889,7 @@ pub fn parse_svg_to_slide(svg_string : String) -> @ooxml.SlideData {
   let slide_cy = get_dai(svg_node, "slide-cy")
   let bg_hex = get_da(svg_node, "bg")
   let hidden = get_da(svg_node, "hidden") == "1"
+  let show_master_sp = get_da(svg_node, "show-master-sp") != "0"
   let bg_inherited = get_da(svg_node, "bg-inherited") == "1"
   let transition_xml = get_da(svg_node, "transition-xml")
   let timing_xml = get_da(svg_node, "timing-xml")
@@ -929,6 +931,7 @@ pub fn parse_svg_to_slide(svg_string : String) -> @ooxml.SlideData {
     transition_xml,
     timing_xml,
     hidden,
+    show_master_sp,
     bg_inherited,
   }
 }

@@ -13,6 +13,7 @@ test "serialize_slide empty slide" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -39,6 +40,7 @@ test "serialize_slide hidden slide" {
     transition_xml: "",
     timing_xml: "",
     hidden: true,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -60,6 +62,7 @@ test "serialize_slide inherited background writes no p:bg" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: true,
   }
   assert_false(@serializer.serialize_slide(slide).contains("<p:bg>"))
@@ -84,6 +87,7 @@ test "serialize_slide svg-only blip background omits r:embed" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -106,6 +110,7 @@ test "serialize_slide raster blip background keeps r:embed" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -124,6 +129,7 @@ test "serialize_slide with colored background" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -156,6 +162,7 @@ test "serialize_slide with single shape" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -194,6 +201,7 @@ test "serialize_slide shape with blur effect" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -238,6 +246,7 @@ test "serialize_slide shape with outer shadow" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -274,6 +283,7 @@ test "serialize_slide shape with glow" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -313,6 +323,7 @@ test "serialize_slide shape with preset shadow" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -350,6 +361,7 @@ test "serialize_slide fill overlay" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -394,6 +406,7 @@ test "serialize_slide fill overlay with alpha" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -424,6 +437,7 @@ test "serialize_slide no effectLst when none" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)
@@ -472,6 +486,7 @@ test "restore round-trip: serialize is idempotent after parse_slide" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let s1 = @serializer.serialize_slide(slide)
@@ -676,6 +691,7 @@ test "serialize_slide keeps p:cNvPr ids unique, first use wins" {
     transition_xml: "",
     timing_xml: "",
     hidden: false,
+    show_master_sp: true,
     bg_inherited: false,
   }
   let xml = @serializer.serialize_slide(slide)

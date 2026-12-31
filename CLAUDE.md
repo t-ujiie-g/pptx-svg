@@ -141,7 +141,7 @@ WasmGC itself is the floor: Chrome 111–118 had it only behind a flag, with pre
 ## Data model (ooxml.mbt)
 
 ```
-SlideData { slide_size: SlideSize, background: Color, bg_grad: GradientFill, bg_blip_fill: BlipFill, bg_patt_fill: PatternFill, shapes: Array[Shape], transition_xml: String, timing_xml: String, hidden: Bool, bg_inherited: Bool }  // bg_inherited: background came from layout/master/default white → serializer writes no <p:bg>
+SlideData { slide_size: SlideSize, background: Color, bg_grad: GradientFill, bg_blip_fill: BlipFill, bg_patt_fill: PatternFill, shapes: Array[Shape], transition_xml: String, timing_xml: String, hidden: Bool, bg_inherited: Bool, show_master_sp: Bool }  // bg_inherited: background came from layout/master/default white → serializer writes no <p:bg>. show_master_sp: `p:sld@showMasterSp` (also on SlideLayoutData); false on the slide hides layout and master shapes, on the layout only the master's
 Shape { kind: ShapeKind, transform: ShapeTransform,
   fill: Color, grad_fill: GradientFill, blip_fill: BlipFill, patt_fill: PatternFill,
   stroke: Color, stroke_w: Int,

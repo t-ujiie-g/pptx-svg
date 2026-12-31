@@ -37,6 +37,7 @@ Set on the root `<svg>` element.
 | `data-ooxml-scale` | int | EMU-to-pixel conversion factor |
 | `data-ooxml-bg-inherited` | string | `"1"` if the background is inherited from the layout/master (not written as `<p:bg>` on export); absent otherwise |
 | `data-ooxml-hidden` | string | `"1"` if slide is hidden (`<p:sld show="0">`); absent otherwise |
+| `data-ooxml-show-master-sp` | string | `"0"` if the slide hides the layout and master shapes (`<p:sld showMasterSp="0">`); absent otherwise |
 | `data-ooxml-transition-xml` | string | Raw `<p:transition>` XML (XML-escaped); absent if no transition |
 | `data-ooxml-timing-xml` | string | Raw `<p:timing>` XML (XML-escaped); absent if no timing |
 | `data-ooxml-bg-grad-*` | — | Background gradient: the [Gradient Fill](#gradient-fill) attributes with a `bg-` prefix (e.g. `data-ooxml-bg-grad-stops`); absent if none |
@@ -75,6 +76,8 @@ A shape with alt text also gets a `<title>` as the first child of its `<g>` (des
 | `data-ooxml-rot` | int | Rotation (60,000ths of degree) |
 | `data-ooxml-flip-h` | string | Horizontal flip (`"0"` or `"1"`) |
 | `data-ooxml-flip-v` | string | Vertical flip (`"0"` or `"1"`) |
+
+Flips mirror the geometry, never the text: `flipH` leaves text as it is, `flipV` turns it by 180° around the shape's center, and text inside a flipped group carries an extra `scale(-1,1)` that undoes the group's mirror.
 
 ### Solid Fill
 
@@ -291,6 +294,8 @@ These attributes preserve text-run-level effects for round-trip. Prefixed `reff-
 | `data-ooxml-tgrad-rot` | string | Rotate with shape |
 | `data-ooxml-tpatt-prst` | string | Pattern preset |
 | `data-ooxml-tpatt-fg/bg` | string | Pattern colors |
+
+The visual `font-family` lists only the fonts the run's characters need: the Latin font first if the run has Latin characters, then the East Asian, complex-script and symbol fonts for characters of those kinds, then the fallbacks. The `data-ooxml-*` font attributes always hold every font of the run.
 
 Visually, a run with a gradient/pattern fill gets `fill="url(#tgrad-s{slide}-{shape}-{para}-{run})"` (or `#tpatt-...`) referencing a `<linearGradient>`/`<radialGradient>`/`<pattern>` def emitted in a `<defs>` block next to the shape's `<text>` element. Table cell runs fall back to a solid color (first gradient stop / pattern `fgClr`). Round-trip parsing reads only the `data-ooxml-*` attributes, not the `fill` reference.
 

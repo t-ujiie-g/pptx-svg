@@ -669,6 +669,7 @@ pub fn initialize_pptx() -> String {
         bg_blip_fill: @ooxml.BlipFill::none(),
         bg_patt_fill: @ooxml.PatternFill::none(),
         shapes: [],
+        show_master_sp: true,
         clr_map_ovr: None,
       }
       layouts.push((empty_layout, lp))
@@ -699,6 +700,7 @@ pub fn initialize_pptx() -> String {
       transition_xml: "",
       timing_xml: "",
       hidden: false,
+      show_master_sp: true,
       bg_inherited: false,
     })
     modified.push(false)
@@ -950,6 +952,7 @@ fn resolve_slide_data(
     transition_xml: slide_data.transition_xml,
     timing_xml: slide_data.timing_xml,
     hidden: slide_data.hidden,
+    show_master_sp: slide_data.show_master_sp,
     bg_inherited: !own_bg,
   }
   (resolved, bg_rels)
@@ -1008,7 +1011,11 @@ pub fn render_slide_svg(slide_idx : Int32) -> String {
   } else {
     ([] : Array[@ooxml.Relationship])
   }
-  if master_opt is Some(master) {
+  let layout_shows_master = !(layout_opt is Some(layout) &&
+    !layout.show_master_sp)
+  if resolved_slide.show_master_sp &&
+    layout_shows_master &&
+    master_opt is Some(master) {
     for s in master.shapes {
       if s.ph_type.is_empty() {
         bg_shapes.push(s)
@@ -1021,7 +1028,7 @@ pub fn render_slide_svg(slide_idx : Int32) -> String {
   } else {
     ([] : Array[@ooxml.Relationship])
   }
-  if layout_opt is Some(layout) {
+  if resolved_slide.show_master_sp && layout_opt is Some(layout) {
     for s in layout.shapes {
       if s.ph_type.is_empty() {
         bg_shapes.push(s)

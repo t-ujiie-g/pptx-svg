@@ -267,7 +267,7 @@ pub fn build_text_layout(
       while fi < nf {
         let (run_idx, frag_text) = vline[fi]
         let run = para.runs[run_idx]
-        let ff = run_font_face(run, theme)
+        let ff = run_font_face(run, frag_text, theme)
         let fs_px = run_fs_px(run, scale, def_sz, fs)
         let text = if run.cap == "all" {
           to_upper_ascii(frag_text)

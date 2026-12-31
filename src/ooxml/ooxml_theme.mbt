@@ -462,10 +462,12 @@ pub fn parse_slide_layout(
   theme : ThemeData,
 ) -> SlideLayoutData {
   let nodes = @xml.parse_xml(xml_str)
-  let root_ch = match @xml.find_child(nodes, "p:sldLayout") {
+  let root = @xml.find_child(nodes, "p:sldLayout")
+  let root_ch = match root {
     Some(n) => @xml.get_children(n)
     None => []
   }
+  let show_master_sp = bool_attr_or_true(root, "showMasterSp")
   let csld = @xml.find_child(root_ch, "p:cSld")
   let (background, bg_grad, bg_blip_fill, bg_patt_fill) = match csld {
     None =>
@@ -489,5 +491,13 @@ pub fn parse_slide_layout(
     }
   }
   let clr_map_ovr = extract_clr_map_ovr_from_nodes(root_ch)
-  { background, bg_grad, bg_blip_fill, bg_patt_fill, shapes, clr_map_ovr, }
+  {
+    background,
+    bg_grad,
+    bg_blip_fill,
+    bg_patt_fill,
+    shapes,
+    show_master_sp,
+    clr_map_ovr,
+  }
 }

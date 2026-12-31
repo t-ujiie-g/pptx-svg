@@ -4,7 +4,7 @@ import {
   loadFeatures, openFeatures, pptxExists, resetAssertions, finishAssertions,
 } from './_helpers.mjs';
 
-test("regressions (slides 96-107 and patched-fixture cases)", async () => {
+test("regressions (slides 96-108 and patched-fixture cases)", async () => {
   resetAssertions();
   if (!pptxExists('test_features.pptx')) {
     console.log('  SKIPPED: test_features.pptx not found');
@@ -94,6 +94,11 @@ test("regressions (slides 96-107 and patched-fixture cases)", async () => {
     const svg99 = r.renderSlideSvg(98); // 0-based → slide 99
     assert('slide99 SVG mirrors flipH (scale(-1,1))', svg99.includes('scale(-1,1)'));
     assert('slide99 SVG mirrors flipV (scale(1,-1))', svg99.includes('scale(1,-1)'));
+    // Only the geometry is mirrored: PowerPoint keeps text readable, upside down for flipV.
+    const texts = svg99.match(/<text [^>]*>/g) || [];
+    assert('slide99 flipH leaves the text alone', !texts[0].includes('transform='), texts[0]);
+    assert('slide99 flipV turns the text upside down', /transform="rotate\(180\.00,[^"]*\)"/.test(texts[1]), texts[1]);
+    assert('slide99 flipH+flipV turns the text upside down', /transform="rotate\(180\.00,[^"]*\)"/.test(texts[2]), texts[2]);
   }
 
   {
@@ -410,6 +415,65 @@ test("regressions (slides 96-107 and patched-fixture cases)", async () => {
     assert('issue93 slide21 draws its pictures', relative.includes('<image '));
     assert('issue93 absolute targets render like relative ones', absolute === relative,
       `${(absolute.match(/<image /g) || []).length} <image> elements`);
+  }
+
+  {
+    console.log('\n── test_features.pptx — Slide 108: flipped text, empty autofit, fonts ──');
+    const r = await openFeatures();
+    const svg = r.renderSlideSvg(107);
+    const shape = (name) => {
+      const start = svg.indexOf(`data-ooxml-nv-name="${name}"`);
+      const next = svg.indexOf('data-ooxml-nv-name="', start + 1);
+      return svg.slice(start, next < 0 ? undefined : next);
+    };
+    const textTag = (name) => (shape(name).match(/<text [^>]*>/) || [''])[0];
+
+    // The group mirrors its content, so the text carries a second mirror that undoes it.
+    assert('slide108 text in a flipped group is mirrored back',
+      /transform="translate\([^)]*\) scale\(-1,1\) translate\([^)]*\)"/.test(textTag('InGroup')), textTag('InGroup'));
+    assert('slide108 rotated text in a flipped group keeps its rotation',
+      /transform="rotate\(30\.00,[^)]*\) translate\([^)]*\) scale\(-1,1\)/.test(textTag('InGroupRotated')), textTag('InGroupRotated'));
+
+    // homePlate's text rectangle stops short of the point, which flipH moves to the left.
+    const px = Number((textTag('FlippedPentagon').match(/ x="(\d+)"/) || [])[1]);
+    assert('slide108 flipped pentagon text sits away from its point', px > 48 + 10, `x=${px}`);
+
+    const bar = (shape('ThinBar').match(/<rect [^>]*>/) || [''])[0];
+    assert('slide108 empty autofit bar keeps its height', bar.includes('height="5"'), bar);
+
+    const families = [...shape('Fonts').matchAll(/<tspan[^>]* font-family="([^"]*)"[^>]*data-ooxml-run-idx="(\d+)"/g)].map(m => m[1]);
+    assert('slide108 Latin text uses only the Latin font', families[0] === 'Arial, sans-serif', families[0]);
+    assert('slide108 Japanese text leads with the East Asian font', families[1] === 'MS Mincho, Arial, sans-serif', families[1]);
+    assert('slide108 mixed text leads with the Latin font', families[2] === 'Arial, MS Mincho, sans-serif', families[2]);
+    assert('slide108 a symbol leads with the symbol font', families[3] === 'Wingdings, Arial, sans-serif', families[3]);
+  }
+
+  {
+    console.log('\n── test_features.pptx — showMasterSp ──');
+    const layoutPath = 'ppt/slideLayouts/' + textFiles.get('ppt/slides/_rels/slide1.xml.rels').match(/slideLayout\d+\.xml/)[0];
+    const masterPath = 'ppt/slideMasters/slideMaster1.xml';
+    const slidePath = 'ppt/slides/slide1.xml';
+    const own = (name) => `<p:sp><p:nvSpPr><p:cNvPr id="900" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>` +
+      '<a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+      '<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></p:spPr></p:sp></p:spTree>';
+    const hide = (xml, root) => xml.replace(`<p:${root} `, `<p:${root} showMasterSp="0" `);
+    const deck = (hideLayout, hideSlide) => {
+      const layout = textFiles.get(layoutPath).replace('</p:spTree>', own('LayoutBar'));
+      const slide = textFiles.get(slidePath);
+      return openFeatures(new Map([
+        [masterPath, textFiles.get(masterPath).replace('</p:spTree>', own('MasterBar'))],
+        [layoutPath, hideLayout ? hide(layout.replace(/ showMasterSp="\d"/, ''), 'sldLayout') : layout],
+        [slidePath, hideSlide ? hide(slide, 'sld') : slide],
+      ]));
+    };
+    const drawn = (r) => ['MasterBar', 'LayoutBar'].filter(n => r.renderSlideSvg(0).includes(`"${n}"`)).join();
+    assert('showMasterSp default draws master and layout shapes', drawn(await deck(false, false)) === 'MasterBar,LayoutBar');
+    assert('showMasterSp="0" on the layout hides the master shapes', drawn(await deck(true, false)) === 'LayoutBar');
+    const r = await deck(false, true);
+    assert('showMasterSp="0" on the slide hides both', drawn(r) === '');
+    r.updateSlideFromSvg(0, r.renderSlideSvg(0));
+    assert('showMasterSp="0" survives the SVG round-trip', /<p:sld [^>]*showMasterSp="0"/.test(r.getSlideOoxml(0)));
+    assert('showMasterSp still hides both after an edit', drawn(r) === '');
   }
 
   finishAssertions();

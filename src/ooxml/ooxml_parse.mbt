@@ -1854,6 +1854,15 @@ pub fn parse_slide_size(prs_xml : String) -> SlideSize {
 }
 
 ///|
+/// An xsd:boolean attribute that defaults to true.
+fn bool_attr_or_true(node : @xml.XmlNode?, name : String) -> Bool {
+  match node {
+    Some(n) => !(@xml.get_attr(n, name) is Some("0" | "false"))
+    None => true
+  }
+}
+
+///|
 /// Parse a slide XML string into a SlideData.
 pub fn parse_slide(
   slide_xml : String,
@@ -1863,14 +1872,8 @@ pub fn parse_slide(
   let nodes = @xml.parse_xml(slide_xml)
   let shapes : Array[Shape] = []
   let sld_node = @xml.find_child(nodes, "p:sld")
-  let hidden = match sld_node {
-    Some(sld) =>
-      match @xml.get_attr(sld, "show") {
-        Some("0") => true
-        _ => false
-      }
-    None => false
-  }
+  let hidden = !bool_attr_or_true(sld_node, "show")
+  let show_master_sp = bool_attr_or_true(sld_node, "showMasterSp")
   let sld_children = match sld_node {
     Some(sld) => @xml.get_children(sld)
     None => []
@@ -1896,6 +1899,7 @@ pub fn parse_slide(
         transition_xml,
         timing_xml,
         hidden,
+        show_master_sp,
         bg_inherited: false,
       }
     Some(csld_node) => {
@@ -1942,6 +1946,7 @@ pub fn parse_slide(
             transition_xml,
             timing_xml,
             hidden,
+            show_master_sp,
             bg_inherited: false,
           }
         Some(tree) => {
@@ -1959,6 +1964,7 @@ pub fn parse_slide(
             transition_xml,
             timing_xml,
             hidden,
+            show_master_sp,
             bg_inherited: false,
           }
         }

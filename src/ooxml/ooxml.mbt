@@ -820,6 +820,7 @@ pub(all) struct SlideLayoutData {
   bg_blip_fill : BlipFill
   bg_patt_fill : PatternFill
   shapes : Array[Shape]
+  show_master_sp : Bool // <p:sldLayout showMasterSp>; false = master shapes are not drawn
   clr_map_ovr : ColorMap? // None = inherit master's color map
 }
 
@@ -1716,6 +1717,7 @@ pub(all) struct SlideData {
   transition_xml : String // raw <p:transition> XML for round-trip (empty = none)
   timing_xml : String // raw <p:timing> XML for round-trip (empty = none)
   hidden : Bool // <p:sld show="0"> — hidden slide
+  show_master_sp : Bool // <p:sld showMasterSp>; false = layout and master shapes are not drawn
   bg_inherited : Bool // background came from the layout/master (or default white); not written as <p:bg>
 }
 
