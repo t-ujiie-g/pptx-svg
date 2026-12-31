@@ -128,7 +128,7 @@ const renderer = new PptxRenderer(options?);
 | `loadPptx(buffer)` | `Promise<{ slideCount }>` | ArrayBuffer から PPTX を読み込み。 |
 | `getSlideCount()` | `number` | スライド数。 |
 | `isSlideHidden(idx)` | `boolean` | スライドが非表示（`show="0"`）かどうか。 |
-| `renderSlideSvg(idx)` | `string` | スライドを SVG 文字列として描画（0始まり）。 |
+| `renderSlideSvg(idx, options?)` | `string` | スライドを SVG 文字列として描画（0始まり）。`{ dataAttributes: false }` で `data-ooxml-*` 属性を省く（大幅に小さくなる。表示専用）。 |
 | `updateSlideFromSvg(idx, svg)` | `string` | 編集済み SVG からスライドデータを更新。`"OK"` または `"ERROR:..."` を返す。 |
 | `getSlideOoxml(idx)` | `string` | スライドの OOXML XML を取得。 |
 | `exportPptx()` | `Promise<ArrayBuffer>` | 変更を反映した .pptx ファイルとしてエクスポート。 |
@@ -144,7 +144,7 @@ const renderer = new PptxRenderer(options?);
 | `updateShapesTransform(slideIdx, items)` | `string` | 複数シェイプの transform を原子的に一括更新（1 undo 単位）。`OK:<count>` を返す。 |
 | `updateShapeText(slideIdx, shapeIdx, paraIdx, runIdx, text)` | `string` | テキスト内容を更新。再描画SVGを返す。 |
 | `updateShapeFill(slideIdx, shapeIdx, r, g, b)` | `string` | 塗りつぶし色を更新（0-255）。再描画SVGを返す。 |
-| `deleteShape(slideIdx, shapeIdx)` | `string` | シェイプを削除。グループ内シェイプは composite index で指定。 |
+| `deleteShape(slideIdx, shapeIdx)` | `string` | シェイプを削除。グループの子のインデックスは `(グループ + 1) * 1000 + 子`。 |
 | `addShape(slideIdx, geomType, x, y, cx, cy, fillR, fillG, fillB)` | `string` | シェイプを追加（`rect`/`ellipse`/`roundRect`/`line`）。`OK:<index>` を返す。fill -1 = 塗りなし。 |
 | `duplicateShape(slideIdx, shapeIdx, dxEmu?, dyEmu?)` | `string` | シェイプをオフセット付きで複製。`OK:<index>` を返す。 |
 | `updateShapeGradientFill(slideIdx, shapeIdx, angle, stops)` | `string` | 線形グラデーション適用。`angle`: 6万分の1度単位。`stops`: `[{pos,r,g,b}]`。 |
@@ -297,7 +297,7 @@ const scale = getSlideScale(svgElement);           // SVGピクセルあたり�
 - **SmartArt**: `mc:AlternateContent` のフォールバックシェイプで描画、`mc:Choice` (DiagramML) は round-trip 保持
 - **OLE / 埋め込みオブジェクト**: `p:oleObj` のフォールバック画像で描画、原 XML は round-trip 保持
 - **メディア** (動画/音声): ポスターフレーム画像で描画、原 XML は round-trip 保持
-- **EMF / WMF 画像**: 内蔵コンバータで SVG に変換
+- **EMF / WMF 画像**: 内蔵コンバータで SVG に変換（EMF+ を含む）
 - **数式** (OMML `m:oMath`): 分数・根号・積分・行列・アクセント・大型演算子の SVG レンダリング、原 XML は round-trip 保持
 
 ### 制限付き対応

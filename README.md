@@ -128,7 +128,7 @@ const renderer = new PptxRenderer(options?);
 | `loadPptx(buffer)` | `Promise<{ slideCount }>` | Load a PPTX file from ArrayBuffer. |
 | `getSlideCount()` | `number` | Number of slides. |
 | `isSlideHidden(idx)` | `boolean` | Check if a slide is hidden (`show="0"`). |
-| `renderSlideSvg(idx)` | `string` | Render slide as SVG string (0-indexed). |
+| `renderSlideSvg(idx, options?)` | `string` | Render slide as SVG string (0-indexed). `{ dataAttributes: false }` leaves out the `data-ooxml-*` attributes: much smaller, for display only. |
 | `updateSlideFromSvg(idx, svg)` | `string` | Update slide data from edited SVG. Returns `"OK"` or `"ERROR:..."`. |
 | `getSlideOoxml(idx)` | `string` | Get OOXML XML for a slide. |
 | `exportPptx()` | `Promise<ArrayBuffer>` | Export as .pptx file with modifications applied. |
@@ -144,7 +144,7 @@ const renderer = new PptxRenderer(options?);
 | `updateShapesTransform(slideIdx, items)` | `string` | Atomically update several shapes' transforms (one undo step). Returns `OK:<count>`. |
 | `updateShapeText(slideIdx, shapeIdx, paraIdx, runIdx, text)` | `string` | Update text content. Returns re-rendered SVG. |
 | `updateShapeFill(slideIdx, shapeIdx, r, g, b)` | `string` | Update solid fill color (0-255). Returns re-rendered SVG. |
-| `deleteShape(slideIdx, shapeIdx)` | `string` | Delete a shape. Supports group children via composite index. |
+| `deleteShape(slideIdx, shapeIdx)` | `string` | Delete a shape. A child of a group has the index `(group + 1) * 1000 + child`. |
 | `addShape(slideIdx, geomType, x, y, cx, cy, fillR, fillG, fillB)` | `string` | Add a shape (`rect`/`ellipse`/`roundRect`/`line`). Returns `OK:<index>`. Fill -1 = none. |
 | `duplicateShape(slideIdx, shapeIdx, dxEmu?, dyEmu?)` | `string` | Duplicate a shape with offset. Returns `OK:<index>`. |
 | `updateShapeGradientFill(slideIdx, shapeIdx, angle, stops)` | `string` | Apply linear gradient. `angle` in 60000ths of degree. `stops`: `[{pos,r,g,b}]`. |
@@ -297,7 +297,7 @@ const scale = getSlideScale(svgElement);           // EMU per SVG pixel
 - **SmartArt**: Fallback shapes from `mc:AlternateContent` rendered; `mc:Choice` (DiagramML) preserved for round-trip
 - **OLE / Embedded objects**: Fallback image from `p:oleObj` rendered; original XML preserved for round-trip
 - **Media** (video/audio): Poster frame image rendered; original XML preserved for round-trip
-- **EMF / WMF images**: Converted to SVG at runtime via built-in converter
+- **EMF / WMF images**: Converted to SVG at runtime via built-in converter, including EMF+
 - **Math equations** (OMML `m:oMath`): SVG rendering of fractions, radicals, integrals, matrices, accents, and operators; original XML preserved for round-trip
 
 ### Supported with Limitations

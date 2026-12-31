@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+EMF+ pictures are drawn, `renderSlideSvg` can return a much smaller SVG for display,
+and shapes in a slide's first group can be edited. **Apps that compute the index of a
+group's child themselves must change**: see below.
+
+### Changed
+
+- **The index of a shape inside a group is now `(parent + 1) * 1000 + child`** instead of `parent * 1000 + child` (#103). The children of a slide's first shape used to share the indices 0, 1, 2, … with the top-level shapes, so editing one changed the wrong shape, and gradients or effects with the same id could be mixed up. Apps that read `data-ooxml-shape-idx`, or use the index an editing call returns, need no change.
+- `updateSlideFromSvg` returns `"ERROR:..."` for an SVG without `data-ooxml-*` attributes instead of emptying the slide.
+
+### Added
+
+- **`renderSlideSvg(idx, { dataAttributes: false })`** leaves out the `data-ooxml-*` attributes, for apps that only display slides (#101). Over the 108 slides of the test deck the SVG is about 80% smaller.
+- **EMF+ pictures** (#100): files saved as "EMF+ only", which have no GDI version of the drawing, used to be missing. Shapes, curves, pens with dashes and arrows, solid, hatch, texture and gradient brushes, clipping, images, embedded metafiles, text, transforms and containers are drawn. Approximations: path gradients are elliptical, most of the finer hatch styles are a plain mixed color, and image attributes are ignored.
+
 ## 0.6.11
 
 Fidelity release. Slides that hide their master shapes, text in flipped shapes,
