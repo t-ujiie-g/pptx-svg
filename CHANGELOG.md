@@ -9,6 +9,7 @@
 - Text of a rotated shape turns around the shape's center instead of the center of its text rectangle, which differ in triangles, arrows and shapes with uneven insets. Text on a warp path follows the shape's rotation.
 - **A shape with `spAutoFit` and no text grew to the height of an empty line**, so thin bars came out thick.
 - **A run's symbol, complex-script and East Asian fonts took precedence over its Latin font**, so English text could be drawn in Wingdings or in a Japanese font. `font-family` now lists the fonts by the kind of characters in the run, and text is measured with the same font.
+- **EMF pictures lost or misplaced much of their content.** The converter now applies world transforms, map modes and the window/viewport mapping, clipping, saved states, and the header's frame; it also draws poly-polygons, Béziers and lines outside paths, arcs, pies, chords, rounded rectangles, dashed and wide pens, hatch and pattern brushes, aligned and rotated text, and cropped, blended or JPEG/PNG bitmaps. A damaged record is skipped instead of ending the picture. EMF+-only files still draw nothing.
 
 ### Refactoring
 
