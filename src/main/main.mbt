@@ -191,7 +191,7 @@ fn resolve_chart_shapes(
   let n = shapes.length()
   for i in 0..<n {
     match shapes[i].kind {
-      @ooxml.ShapeKind::ChartShape(cd) =>
+      ChartShape(cd) =>
         // Until resolved, chart_xml holds the chart's rId ("cx:"-prefixed for ChartEx).
         if !cd.chart_xml.is_empty() && cd.groups.is_empty() {
           let raw_rid = cd.chart_xml
@@ -211,15 +211,11 @@ fn resolve_chart_shapes(
               } else {
                 @ooxml.parse_chart_xml(chart_xml, theme)
               }
-              shapes[i] = {
-                ..shapes[i],
-                kind: @ooxml.ShapeKind::ChartShape(parsed),
-              }
+              shapes[i] = { ..shapes[i], kind: ChartShape(parsed), }
             }
           }
         }
-      @ooxml.ShapeKind::GroupShape(grp) =>
-        resolve_chart_shapes(grp.children, rels, theme)
+      GroupShape(grp) => resolve_chart_shapes(grp.children, rels, theme)
       _ => ()
     }
   }
@@ -314,7 +310,7 @@ fn resolve_diagram_shapes(
   let n = shapes.length()
   for i in 0..<n {
     match shapes[i].kind {
-      @ooxml.ShapeKind::GroupShape(grp) =>
+      GroupShape(grp) =>
         if grp.children.is_empty() && !shapes[i].ole_xml.is_empty() {
           let children = resolve_diagram_children(
             shapes[i].ole_xml,
@@ -322,10 +318,7 @@ fn resolve_diagram_shapes(
             theme,
           )
           if !children.is_empty() {
-            shapes[i] = {
-              ..shapes[i],
-              kind: @ooxml.ShapeKind::GroupShape({ ..grp, children, }),
-            }
+            shapes[i] = { ..shapes[i], kind: GroupShape({ ..grp, children, }), }
           }
         } else {
           resolve_diagram_shapes(grp.children, rels, theme)
@@ -1066,9 +1059,9 @@ pub fn update_slide_from_svg(slide_idx : Int32, svg_string : String) -> String {
   let shapes = slide_data.shapes
   for i in 0..<shapes.length() {
     let s = shapes[i]
-    if s.kind is @ooxml.ShapeKind::ChartShape(_) && !s.ole_xml.is_empty() {
+    if s.kind is ChartShape(_) && !s.ole_xml.is_empty() {
       if @ooxml.parse_shapes_xml(s.ole_xml, ctx.base_theme) is [frame, ..] &&
-        frame.kind is @ooxml.ShapeKind::ChartShape(_) {
+        frame.kind is ChartShape(_) {
         shapes[i] = { ..s, kind: frame.kind, }
       }
     }

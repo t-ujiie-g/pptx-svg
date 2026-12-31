@@ -568,7 +568,7 @@ fn parse_color_list(children : Array[@xml.XmlNode]) -> Array[Color] {
   let colors : Array[Color] = []
   for child in children {
     match child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         match tag {
           "a:srgbClr" =>
             if @xml.get_attr(child, "val") is Some(v) {
@@ -634,7 +634,7 @@ fn parse_blip_fill_node(bf_node : @xml.XmlNode) -> BlipFill {
         let ext_ch = @xml.get_children(ext)
         for ext_node in ext_ch {
           match ext_node {
-            @xml.XmlNode::Element(tag, _, _) =>
+            Element(tag, _, _) =>
               if tag == "asvg:svgBlip" || tag == "a16:svgBlip" {
                 svg_rid = match @xml.get_attr(ext_node, "r:embed") {
                   Some(v) => v
@@ -885,12 +885,12 @@ fn parse_sp(sp : @xml.XmlNode, theme : ThemeData) -> Shape {
     Some(g) =>
       match @xml.get_attr(g, "prst") {
         Some(v) => parse_geom(v, parse_avlst(g))
-        None => ShapeGeom::Rect
+        None => Rect
       }
     None =>
       match @xml.find_child(sppr_ch, "a:custGeom") {
         Some(g) => parse_custom_geom(g)
-        None => ShapeGeom::Rect
+        None => Rect
       }
   }
   let (fill, explicit_no_fill) = match @xml.find_child(sppr_ch, "a:noFill") {
@@ -945,7 +945,7 @@ fn parse_sp(sp : @xml.XmlNode, theme : ThemeData) -> Shape {
     Some(txb) => parse_text_body(txb, theme)
   }
   {
-    kind: ShapeKind::AutoShape(geom),
+    kind: AutoShape(geom),
     transform,
     fill,
     grad_fill,
@@ -1026,11 +1026,7 @@ fn parse_pic(pic : @xml.XmlNode, theme : ThemeData) -> Shape {
       }
     }
   }
-  let mut s = Shape::default_with_blip(
-    ShapeKind::Picture(bf.rid),
-    transform,
-    bf,
-  )
+  let mut s = Shape::default_with_blip(Picture(bf.rid), transform, bf)
   s = {
     ..s,
     stroke: sp.color,
@@ -1241,7 +1237,7 @@ fn parse_graphic_frame(gf : @xml.XmlNode, theme : ThemeData) -> Shape {
       children: [],
     }
     return {
-      ..Shape::default_with(ShapeKind::GroupShape(grp_data), transform),
+      ..Shape::default_with(GroupShape(grp_data), transform),
       ole_xml: @xml.serialize_node(gf),
     }
   }
@@ -1256,7 +1252,7 @@ fn parse_graphic_frame(gf : @xml.XmlNode, theme : ThemeData) -> Shape {
       // Store rid in chart_xml field temporarily; main.mbt will resolve it.
       let chart_data : ChartData = { ..ChartData::empty(), chart_xml: rid, }
       return {
-        ..Shape::default_with(ShapeKind::ChartShape(chart_data), transform),
+        ..Shape::default_with(ChartShape(chart_data), transform),
         ole_xml: @xml.serialize_node(gf),
       }
     }
@@ -1273,7 +1269,7 @@ fn parse_graphic_frame(gf : @xml.XmlNode, theme : ThemeData) -> Shape {
         chart_xml: "cx:" + rid,
       }
       return {
-        ..Shape::default_with(ShapeKind::ChartShape(chart_data), transform),
+        ..Shape::default_with(ChartShape(chart_data), transform),
         ole_xml: @xml.serialize_node(gf),
       }
     }
@@ -1295,14 +1291,11 @@ fn parse_graphic_frame(gf : @xml.XmlNode, theme : ThemeData) -> Shape {
     let ole_raw = @xml.serialize_node(gf)
     if !img_rid.is_empty() {
       return {
-        ..Shape::default_with(ShapeKind::Picture(img_rid), transform),
+        ..Shape::default_with(Picture(img_rid), transform),
         ole_xml: ole_raw,
       }
     } else {
-      return {
-        ..Shape::default_with(ShapeKind::Other, transform),
-        ole_xml: ole_raw,
-      }
+      return { ..Shape::default_with(Other, transform), ole_xml: ole_raw, }
     }
   }
   let tbl = @xml.find_child(gdata_ch, "a:tbl")
@@ -1358,7 +1351,7 @@ fn parse_graphic_frame(gf : @xml.XmlNode, theme : ThemeData) -> Shape {
         band_row,
         band_col,
       }
-      Shape::default_with(ShapeKind::TableShape(table_data), transform)
+      Shape::default_with(TableShape(table_data), transform)
     }
   }
 }
@@ -1546,7 +1539,7 @@ fn parse_custom_geom(node : @xml.XmlNode) -> ShapeGeom {
       cxn_lst = cxn_lst + cx + "," + cy + "," + ang
     }
   }
-  ShapeGeom::Custom({
+  Custom({
     gdlst,
     paths,
     path_w,
@@ -1735,7 +1728,7 @@ fn parse_cxn_sp(cxn : @xml.XmlNode, theme : ThemeData) -> Shape {
       }
     }
   }
-  let base = shape_with_stroke(ShapeKind::AutoShape(geom), transform, sp)
+  let base = shape_with_stroke(AutoShape(geom), transform, sp)
   {
     ..base,
     st_cxn_id: st_id,
@@ -1773,12 +1766,12 @@ fn parse_grp_sp(grp : @xml.XmlNode, theme : ThemeData) -> Shape {
     ch_ext_cy,
     children,
   }
-  Shape::default_with(ShapeKind::GroupShape(grp_data), transform)
+  Shape::default_with(GroupShape(grp_data), transform)
 }
 
 ///|
 fn empty_shape() -> Shape {
-  Shape::default_with(ShapeKind::Other, ShapeTransform::default())
+  Shape::default_with(Other, ShapeTransform::default())
 }
 
 ///|
@@ -2019,7 +2012,7 @@ pub fn parse_bg_fills_from_csld(
 fn with_nv_props(shape : Shape, elem : @xml.XmlNode) -> Shape {
   for nv in @xml.get_children(elem) {
     if @xml.find_child(@xml.get_children(nv), "p:cNvPr") is Some(c) {
-      let attr = fn(name) { @xml.get_attr(c, name).unwrap_or("") }
+      let attr = name => @xml.get_attr(c, name).unwrap_or("")
       let id = attr("id")
       return {
         ..shape,
@@ -2047,7 +2040,7 @@ fn parse_shapes_from_children(
   let shapes : Array[Shape] = []
   for child in children {
     match child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         match tag {
           "p:sp" => shapes.push(with_nv_props(parse_sp(child, theme), child))
           "p:pic" => shapes.push(with_nv_props(parse_pic(child, theme), child))
@@ -2063,7 +2056,7 @@ fn parse_shapes_from_children(
             let mut fallback_node : @xml.XmlNode? = None
             for ac_node in ac_ch {
               match ac_node {
-                @xml.XmlNode::Element(ac_tag, _, _) =>
+                Element(ac_tag, _, _) =>
                   match ac_tag {
                     "mc:Choice" => choice_xml = @xml.serialize_node(ac_node)
                     "mc:Fallback" => fallback_node = Some(ac_node)
@@ -2133,7 +2126,7 @@ pub fn parse_diagram_drawing(xml : String, theme : ThemeData) -> Array[Shape] {
 fn apply_diagram_text_anchor(shapes : Array[Shape]) -> Unit {
   for i in 0..<shapes.length() {
     match shapes[i].kind {
-      ShapeKind::GroupShape(grp) => apply_diagram_text_anchor(grp.children)
+      GroupShape(grp) => apply_diagram_text_anchor(grp.children)
       _ =>
         if !shapes[i].paragraphs.is_empty() && shapes[i].body_props.anchor == "" {
           shapes[i] = {
@@ -2172,8 +2165,7 @@ pub fn apply_diagram_text_color(shapes : Array[Shape], color : Color) -> Unit {
   }
   for sh in shapes {
     match sh.kind {
-      ShapeKind::GroupShape(grp) =>
-        apply_diagram_text_color(grp.children, color)
+      GroupShape(grp) => apply_diagram_text_color(grp.children, color)
       _ =>
         for para in sh.paragraphs {
           let runs = para.runs

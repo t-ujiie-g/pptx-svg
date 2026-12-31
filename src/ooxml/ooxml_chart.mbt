@@ -392,12 +392,12 @@ fn extract_all_text(nodes : Array[@xml.XmlNode]) -> String {
   let mut result = ""
   for i in 0..<nodes.length() {
     match nodes[i] {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         if tag == "a:p" {
           let p_ch = @xml.get_children(nodes[i])
           for j in 0..<p_ch.length() {
             match p_ch[j] {
-              @xml.XmlNode::Element(rtag, _, _) =>
+              Element(rtag, _, _) =>
                 if rtag == "a:r" {
                   if @xml.find_child(@xml.get_children(p_ch[j]), "a:t")
                     is Some(t) {
@@ -424,7 +424,7 @@ fn parse_plot_area(
   let axes : Array[ChartAxis] = []
   for i in 0..<pa_ch.length() {
     match pa_ch[i] {
-      @xml.XmlNode::Element(tag, _, _) => {
+      Element(tag, _, _) => {
         let ch = @xml.get_children(pa_ch[i])
         match tag {
           "c:barChart" | "c:bar3DChart" =>
@@ -1200,11 +1200,11 @@ fn parse_cx_chart_data(cs_ch : Array[@xml.XmlNode]) -> Array[CxDataBlock] {
   for i in 0..<data_nodes.length() {
     let id = attr_int(data_nodes[i], "id")
     let d_ch = @xml.get_children(data_nodes[i])
-    let mut cats : AxisDataSource = AxisDataSource::NoData
-    let mut vals : AxisDataSource = AxisDataSource::NoData
+    let mut cats : AxisDataSource = NoData
+    let mut vals : AxisDataSource = NoData
     for j in 0..<d_ch.length() {
       match d_ch[j] {
-        @xml.XmlNode::Element(tag, _, _) =>
+        Element(tag, _, _) =>
           match tag {
             "cx:strDim" => {
               let dim_type = match @xml.get_attr(d_ch[j], "type") {
@@ -1243,10 +1243,10 @@ fn parse_cx_str_dim(node : @xml.XmlNode) -> AxisDataSource {
     Some(f) => @xml.get_text_content(f)
   }
   match @xml.find_child(ch, "cx:lvl") {
-    None => AxisDataSource::StrSource(formula, StrData::empty())
+    None => StrSource(formula, StrData::empty())
     Some(lvl) => {
       let points = parse_cx_pt_list(@xml.get_children(lvl))
-      AxisDataSource::StrSource(formula, { points, })
+      StrSource(formula, { points, })
     }
   }
 }
@@ -1260,14 +1260,14 @@ fn parse_cx_num_dim(node : @xml.XmlNode) -> AxisDataSource {
     Some(f) => @xml.get_text_content(f)
   }
   match @xml.find_child(ch, "cx:lvl") {
-    None => AxisDataSource::NumSource(formula, NumData::empty())
+    None => NumSource(formula, NumData::empty())
     Some(lvl) => {
       let format_code = match @xml.get_attr(lvl, "formatCode") {
         Some(v) => v
         None => ""
       }
       let points = parse_cx_pt_list(@xml.get_children(lvl))
-      AxisDataSource::NumSource(formula, { format_code, points, })
+      NumSource(formula, { format_code, points, })
     }
   }
 }
@@ -1359,7 +1359,7 @@ fn find_cx_data(data_map : Array[CxDataBlock], id : Int32) -> CxDataBlock {
       return data_map[i]
     }
   }
-  { id: 0, cats: AxisDataSource::NoData, vals: AxisDataSource::NoData, }
+  { id: 0, cats: NoData, vals: NoData, }
 }
 
 ///|
@@ -1412,9 +1412,9 @@ fn parse_cx_series(
     sp_pr,
     cat: data_block.cats,
     val: data_block.vals,
-    x_val: AxisDataSource::NoData,
-    y_val: AxisDataSource::NoData,
-    bubble_size: AxisDataSource::NoData,
+    x_val: NoData,
+    y_val: NoData,
+    bubble_size: NoData,
     smooth: false,
     explosion: 0,
     data_points,

@@ -1391,19 +1391,19 @@ fn render_curved_path(
 ///|
 fn shape_type_str(kind : @ooxml.ShapeKind) -> String {
   match kind {
-    @ooxml.ShapeKind::AutoShape(_) => "autoshape"
-    @ooxml.ShapeKind::Picture(_) => "picture"
-    @ooxml.ShapeKind::TableShape(_) => "table"
-    @ooxml.ShapeKind::GroupShape(_) => "group"
-    @ooxml.ShapeKind::ChartShape(_) => "chart"
-    @ooxml.ShapeKind::Other => "other"
+    AutoShape(_) => "autoshape"
+    Picture(_) => "picture"
+    TableShape(_) => "table"
+    GroupShape(_) => "group"
+    ChartShape(_) => "chart"
+    Other => "other"
   }
 }
 
 ///|
 fn geom_str(kind : @ooxml.ShapeKind) -> String {
   match kind {
-    @ooxml.ShapeKind::AutoShape(g) => g.to_prst()
+    AutoShape(g) => g.to_prst()
     _ => "rect"
   }
 }
@@ -1536,8 +1536,8 @@ pub fn render_shape(
   let cx_p = px(t.cx, scale)
   let mut cy_p = px(t.cy, scale)
   let is_line = match shape.kind {
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Line) => true
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Connector(_, _)) => true
+    AutoShape(Line) => true
+    AutoShape(Connector(_, _)) => true
     _ => false
   }
   // autoFit grows (never shrinks) the height to fit the text; cy = 0 with text also
@@ -1736,31 +1736,31 @@ pub fn render_shape(
     blip_fill_attrs("", shape.blip_fill) +
     patt_fill_attrs("", shape.patt_fill) +
     (match shape.kind {
-      @ooxml.ShapeKind::GroupShape(grp) =>
+      GroupShape(grp) =>
         dai("grp-ch-off-x", grp.ch_off_x) +
         dai("grp-ch-off-y", grp.ch_off_y) +
         dai("grp-ch-ext-cx", grp.ch_ext_cx) +
         dai("grp-ch-ext-cy", grp.ch_ext_cy)
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Connector(_, avs)) =>
+      AutoShape(Connector(_, avs)) =>
         if !avs.is_empty() {
           da("cxn-adj", encode_adj_values(avs))
         } else {
           ""
         }
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Other(_, avs)) =>
+      AutoShape(Other(_, avs)) =>
         if !avs.is_empty() {
           da("cxn-adj", encode_adj_values(avs))
         } else {
           ""
         }
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::RoundRect(adj)) =>
+      AutoShape(RoundRect(adj)) =>
         // Only emit when non-default so round-trip stays minimal
         if adj != @ooxml.round_rect_default_adj {
           da("cxn-adj", int_to_str(adj))
         } else {
           ""
         }
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Custom(data)) =>
+      AutoShape(Custom(data)) =>
         da("cust-gdlst", data.gdlst) +
         da("cust-paths", data.paths) +
         dai("cust-pw", data.path_w) +
@@ -1774,7 +1774,7 @@ pub fn render_shape(
     })
 
   let inner = match shape.kind {
-    @ooxml.ShapeKind::AutoShape(geom) => {
+    AutoShape(geom) => {
       let blip_tile_id = blip_clip_id("bliptile", slide_num, shape_idx)
       let fill = if !shape.blip_fill.is_none() &&
         !shape.blip_fill.stretch &&
@@ -1837,7 +1837,7 @@ pub fn render_shape(
         base + dash_attr + cap_attr + join_attr + marker_attr
       }
       let rect_svg = match geom {
-        @ooxml.ShapeGeom::Ellipse =>
+        Ellipse =>
           "<ellipse" +
           ai("cx", x_p + cx_p / 2) +
           ai("cy", y_p + cy_p / 2) +
@@ -1847,7 +1847,7 @@ pub fn render_shape(
           stroke +
           xform +
           "/>"
-        @ooxml.ShapeGeom::Line =>
+        Line =>
           render_line_geom(
             x_p,
             y_p,
@@ -1858,7 +1858,7 @@ pub fn render_shape(
             stroke,
             rot,
           )
-        @ooxml.ShapeGeom::Connector(prst, avs) =>
+        Connector(prst, avs) =>
           render_connector_path(
             prst,
             avs,
@@ -1872,15 +1872,15 @@ pub fn render_shape(
             stroke,
             rot,
           )
-        @ooxml.ShapeGeom::Other(prst, avs) =>
+        Other(prst, avs) =>
           render_preset_geom(
             prst, avs, cx_p, cy_p, x_p, y_p, fill, stroke, xform,
           )
-        @ooxml.ShapeGeom::Custom(data) =>
+        Custom(data) =>
           render_custom_geom(data, cx_p, cy_p, x_p, y_p, fill, stroke, xform)
         _ => {
           let rx = match geom {
-            @ooxml.ShapeGeom::RoundRect(adj) => {
+            RoundRect(adj) => {
               // OOXML roundRect: radius = min(width, height) * adj / 100000
               let ss = if cx_p < cy_p { cx_p } else { cy_p }
               int_to_str(ss * adj / ooxml_pct_denom)
@@ -1962,10 +1962,8 @@ pub fn render_shape(
         ""
       }
       let (tr_l, tr_t, tr_w, tr_h) = match geom {
-        @ooxml.ShapeGeom::Other(prst, avs) =>
-          compute_preset_text_rect(prst, avs, cx_p, cy_p)
-        @ooxml.ShapeGeom::Custom(data) =>
-          compute_custom_text_rect(data, cx_p, cy_p)
+        Other(prst, avs) => compute_preset_text_rect(prst, avs, cx_p, cy_p)
+        Custom(data) => compute_custom_text_rect(data, cx_p, cy_p)
         _ => (0, 0, cx_p, cy_p)
       }
       // For autoFit or zero-height shapes, use adjusted cy for text rendering
@@ -1997,7 +1995,7 @@ pub fn render_shape(
         shape_idx,
       )
     }
-    @ooxml.ShapeKind::Picture(_) => {
+    Picture(_) => {
       let bf = shape.blip_fill
       let href = resolve_blip_href(rels, bf)
       let placeholder = "<rect" +
@@ -2059,10 +2057,10 @@ pub fn render_shape(
         img_svg + border
       }
     }
-    @ooxml.ShapeKind::TableShape(table) =>
+    TableShape(table) =>
       render_table(table, t, scale, theme, rels, table_styles)
-    @ooxml.ShapeKind::ChartShape(chart) => render_chart(chart, t, scale, theme)
-    @ooxml.ShapeKind::GroupShape(grp) =>
+    ChartShape(chart) => render_chart(chart, t, scale, theme)
+    GroupShape(grp) =>
       render_group(
         grp, t, rels, slide_num, scale, shape_idx, theme, table_styles,
       )

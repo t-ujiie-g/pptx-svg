@@ -87,18 +87,15 @@ test "render_slide_svg hidden slide" {
 
 ///|
 test "render_slide_svg with rect shape" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 914400,
-      y: 914400,
-      cx: 2743200,
-      cy: 1828800,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 914400,
+    y: 914400,
+    cx: 2743200,
+    cy: 1828800,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
   let svg = @renderer.render_slide_svg(
     slide,
@@ -126,18 +123,15 @@ test "render_slide_svg with rect shape" {
 
 ///|
 test "render_slide_svg with ellipse" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse),
-    {
-      x: 0,
-      y: 0,
-      cx: 1000000,
-      cy: 1000000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Ellipse), {
+    x: 0,
+    y: 0,
+    cx: 1000000,
+    cy: 1000000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
   let svg = @renderer.render_slide_svg(
     slide,
@@ -191,10 +185,15 @@ test "render_slide_svg colored background" {
 /// A chExt far smaller than ext must not truncate children to 0 px (empty `<g>`).
 test "render_group with small chExt renders children" {
   // Child in chExt-space units (4000 wide, 10000 tall)
-  let child = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    { x: 0, y: 0, cx: 4000, cy: 10000, rot: 0, flip_h: false, flip_v: false, },
-  )
+  let child = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 4000,
+    cy: 10000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let grp_data : @ooxml.GroupShapeData = {
     ch_off_x: 0,
     ch_off_y: 0,
@@ -202,7 +201,7 @@ test "render_group with small chExt renders children" {
     ch_ext_cy: 10000,
     children: [child],
   }
-  let grp = @ooxml.Shape::default_with(@ooxml.ShapeKind::GroupShape(grp_data), {
+  let grp = @ooxml.Shape::default_with(GroupShape(grp_data), {
     x: 3657600,
     y: 3771900,
     cx: 4876800,
@@ -291,18 +290,15 @@ test "roundtrip colored background" {
 
 ///|
 test "roundtrip shape transform" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 914400,
-      y: 457200,
-      cx: 2743200,
-      cy: 1828800,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 914400,
+    y: 457200,
+    cx: 2743200,
+    cy: 1828800,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
   let svg = @renderer.render_slide_svg(
     slide,
@@ -325,18 +321,15 @@ test "roundtrip shape transform" {
 ///|
 test "roundtrip shape with blur effect" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 100000,
-        y: 200000,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 100000,
+      y: 200000,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: { ..@ooxml.EffectList::none(), blur: { rad: 76200, }, },
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -359,18 +352,15 @@ test "roundtrip shape with blur effect" {
 ///|
 test "roundtrip shape with outer shadow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       outer_shadow: {
@@ -406,18 +396,15 @@ test "roundtrip shape with outer shadow" {
 ///|
 test "roundtrip shape with glow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Ellipse), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       glow: { rad: 228600, color: @ooxml.parse_hex_color("FFC000"), },
@@ -443,18 +430,15 @@ test "roundtrip shape with glow" {
 ///|
 test "roundtrip shape with soft edge" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: { ..@ooxml.EffectList::none(), soft_edge: { rad: 63500, }, },
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -475,18 +459,15 @@ test "roundtrip shape with soft edge" {
 ///|
 test "roundtrip shape with solid fill" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: @ooxml.parse_hex_color("FF6633"),
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -509,18 +490,15 @@ test "roundtrip shape with solid fill" {
 ///|
 test "roundtrip shape with stroke" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     stroke: @ooxml.parse_hex_color("0000FF"),
     stroke_w: 25400,
     stroke_dash: "dash",
@@ -546,18 +524,15 @@ test "roundtrip shape with stroke" {
 
 ///|
 test "roundtrip ellipse geometry" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse),
-    {
-      x: 100000,
-      y: 100000,
-      cx: 400000,
-      cy: 400000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Ellipse), {
+    x: 100000,
+    y: 100000,
+    cx: 400000,
+    cy: 400000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
   let svg = @renderer.render_slide_svg(
     slide,
@@ -572,7 +547,7 @@ test "roundtrip ellipse geometry" {
   let parsed = @svg_parser.parse_svg_to_slide(svg)
   assert_eq(parsed.shapes.length(), 1)
   match parsed.shapes[0].kind {
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse) => ()
+    AutoShape(Ellipse) => ()
     _ => assert_true(false)
   }
 }
@@ -580,18 +555,15 @@ test "roundtrip ellipse geometry" {
 ///|
 test "roundtrip shape with preset shadow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       prst_shadow: {
@@ -621,18 +593,15 @@ test "roundtrip shape with preset shadow" {
 
 ///|
 test "roundtrip fill overlay effect" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 0,
-      y: 0,
-      cx: 500000,
-      cy: 300000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 500000,
+    cy: 300000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let shape = {
     ..shape,
     fill: @ooxml.parse_hex_color("0000FF"),
@@ -714,18 +683,15 @@ test "roundtrip justify alignment" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 2000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 2000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -817,18 +783,15 @@ test "text run gradient and pattern fill render as defs + url refs" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 2000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 2000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [base_para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -909,18 +872,15 @@ fn make_bulleted_shape(indent : Int32) -> @ooxml.Shape {
     epr_ea_font: "",
   }
   {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 2000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 2000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
 }
@@ -1023,10 +983,15 @@ fn make_rotated_text_shape(
     epr_ea_font: "",
   }
   {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      { x: 700000, y: 1500000, cx: 1284515, cy: 445828, rot, flip_h, flip_v, },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 700000,
+      y: 1500000,
+      cx: 1284515,
+      cy: 445828,
+      rot,
+      flip_h,
+      flip_v,
+    }),
     paragraphs: [para],
   }
 }
@@ -1109,7 +1074,7 @@ test "shape flipH/flipV mirrors shape rect and text (issue #55)" {
 
 ///|
 fn make_chart_shape(chart : @ooxml.ChartData) -> @ooxml.Shape {
-  @ooxml.Shape::default_with(@ooxml.ShapeKind::ChartShape(chart), {
+  @ooxml.Shape::default_with(ChartShape(chart), {
     x: 0,
     y: 0,
     cx: 9144000,
@@ -1349,30 +1314,24 @@ test "render histogram chart reuses bar renderer" {
 
 ///|
 test "roundtrip multiple shapes" {
-  let shape1 = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 0,
-      y: 0,
-      cx: 200000,
-      cy: 200000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
-  let shape2 = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse),
-    {
-      x: 300000,
-      y: 300000,
-      cx: 200000,
-      cy: 200000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape1 = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 200000,
+    cy: 200000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
+  let shape2 = @ooxml.Shape::default_with(AutoShape(Ellipse), {
+    x: 300000,
+    y: 300000,
+    cx: 200000,
+    cy: 200000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = {
     ..make_empty_slide(),
     shapes: [shape1, shape2],
@@ -1488,18 +1447,15 @@ fn find_substring(s : String, pat : String) -> Int32 {
 test "rendered SVG escapes malicious ph_type in data attribute" {
   // da() must XML-escape, so a `"` in ph_type cannot break out of the attribute.
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 1000000,
-        cy: 500000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 1000000,
+      cy: 500000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     ph_type: "x\" onload=\"alert(1)",
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -1572,18 +1528,15 @@ test "rendered SVG drops javascript: hyperlink target" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 1000000,
-        cy: 500000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 1000000,
+      cy: 500000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -1614,9 +1567,7 @@ test "rendered SVG drops javascript: hyperlink target" {
 /// Regression: a wide-thin shape (cx >> cy) used to render as a full pill.
 test "roundRect default adj uses min(w,h) * 16667 / 100000" {
   let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(
-      @ooxml.ShapeGeom::RoundRect(@ooxml.round_rect_default_adj),
-    ),
+    AutoShape(RoundRect(@ooxml.round_rect_default_adj)),
     {
       x: 0,
       y: 0,
@@ -1705,18 +1656,15 @@ test "slide background fills round-trip" {
 /// reference through SVG → SlideData.
 test "svg-only blip fill round-trips on a shape" {
   let shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 1000000,
-        cy: 1000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 1000000,
+      cy: 1000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     blip_fill: { ..@ooxml.BlipFill::none(), svg_rid: "rId9", },
   }
   let parsed = render_and_parse({ ..make_empty_slide(), shapes: [shape], })
@@ -1726,18 +1674,15 @@ test "svg-only blip fill round-trips on a shape" {
 ///|
 /// Author-specified roundRect adj must round-trip through SVG → SlideData.
 test "roundRect custom adj round-trips" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::RoundRect(50000)),
-    {
-      x: 0,
-      y: 0,
-      cx: 1000000,
-      cy: 1000000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(RoundRect(50000)), {
+    x: 0,
+    y: 0,
+    cx: 1000000,
+    cy: 1000000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
   let svg = @renderer.render_slide_svg(
     slide,
@@ -1751,8 +1696,7 @@ test "roundRect custom adj round-trips" {
   )
   let parsed = @svg_parser.parse_svg_to_slide(svg)
   match parsed.shapes[0].kind {
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::RoundRect(adj)) =>
-      assert_eq(adj, 50000)
+    AutoShape(RoundRect(adj)) => assert_eq(adj, 50000)
     _ => assert_true(false)
   }
 }
@@ -1761,9 +1705,7 @@ test "roundRect custom adj round-trips" {
 /// stripedRightArrow and leftRightArrowCallout draw their preset outline, not a rectangle.
 test "stripedRightArrow renders as multi-segment path" {
   let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(
-      @ooxml.ShapeGeom::Other("stripedRightArrow", []),
-    ),
+    AutoShape(Other("stripedRightArrow", [])),
     {
       x: 0,
       y: 0,
@@ -1801,9 +1743,7 @@ test "stripedRightArrow renders as multi-segment path" {
 /// leftRightArrowCallout has a 18-point closed path (callout box + two arrows).
 test "leftRightArrowCallout renders as preset path" {
   let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(
-      @ooxml.ShapeGeom::Other("leftRightArrowCallout", []),
-    ),
+    AutoShape(Other("leftRightArrowCallout", [])),
     {
       x: 0,
       y: 0,
@@ -1895,18 +1835,15 @@ test "bullet inherits first run color when buClr is absent" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 1000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 1000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -1930,9 +1867,7 @@ test "bullet inherits first run color when buClr is absent" {
 /// overflow Int32 nor collapse in a sub-pixel-wide box.
 test "bentConnector3 with extreme adj1 keeps bend outside the bbox" {
   let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(
-      @ooxml.ShapeGeom::Connector("bentConnector3", [-39687500]),
-    ),
+    AutoShape(Connector("bentConnector3", [-39687500])),
     {
       x: 3382695,
       y: 1829144,
@@ -1993,18 +1928,15 @@ test "empty paragraph uses endParaRPr font size for autofit height" {
     auto_fit: true,
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 4364608,
-        cx: 4572000,
-        cy: 707886, // ≈ 74 px at scale 9525
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 4364608,
+      cx: 4572000,
+      cy: 707886, // ≈ 74 px at scale 9525
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [empty_para, empty_para, empty_para, empty_para],
     body_props,
   }
@@ -2077,18 +2009,15 @@ test "bullet font-size matches run when bu_size is unspecified" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 1000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 1000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -2122,18 +2051,15 @@ test "render_slide_svg empty custGeom hides the shape (no fallback rect)" {
     cxn_lst: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Custom(custom)),
-      {
-        x: 3000000,
-        y: 1500000,
-        cx: 2000000,
-        cy: 2000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Custom(custom)), {
+      x: 3000000,
+      y: 1500000,
+      cx: 2000000,
+      cy: 2000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: @ooxml.parse_hex_color("00B4D8"),
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -2228,10 +2154,7 @@ fn tl_transform() -> @ooxml.ShapeTransform {
 
 ///|
 fn tl_body_props() -> @ooxml.BodyProps {
-  @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    tl_transform(),
-  ).body_props
+  @ooxml.Shape::default_with(AutoShape(Rect), tl_transform()).body_props
 }
 
 ///|
@@ -2407,18 +2330,15 @@ test "underline style + color round-trip" {
     epr_ea_font: "",
   }
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 5000000,
-        cy: 2000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 5000000,
+      cy: 2000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     paragraphs: [para],
   }
   let slide : @ooxml.SlideData = { ..make_empty_slide(), shapes: [shape], }
@@ -2447,18 +2367,15 @@ test "underline style + color round-trip" {
 /// The alt text is the shape's `<title>` and round-trips with its id and name.
 test "alt text renders as <title> and round-trips" {
   let shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 1000000,
-        cy: 1000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 1000000,
+      cy: 1000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: @ooxml.Color::white(),
     nv_id: 7,
     nv_name: "Box",
@@ -2486,18 +2403,15 @@ test "alt text renders as <title> and round-trips" {
 /// A hidden shape stays in the SVG with display="none" and round-trips its flag.
 test "hidden shape is kept but not drawn" {
   let shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 1000000,
-        cy: 1000000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 1000000,
+      cy: 1000000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: @ooxml.Color::white(),
     nv_hidden: true,
   }

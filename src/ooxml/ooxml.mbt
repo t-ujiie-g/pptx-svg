@@ -554,7 +554,7 @@ pub fn apply_color_modifiers(
   let mut lum_off = 0
   for i in 0..<n {
     match modifier_nodes[i] {
-      @xml.XmlNode::Element(tag, _, _) => {
+      Element(tag, _, _) => {
         let val = attr_int(modifier_nodes[i], "val")
         match tag {
           "a:shade" => {
@@ -1137,18 +1137,18 @@ pub(all) struct CustomGeomData {
 ///|
 pub fn parse_geom(prst : String, avlst : Array[Int32]) -> ShapeGeom {
   match prst {
-    "rect" => ShapeGeom::Rect
-    "ellipse" | "oval" => ShapeGeom::Ellipse
+    "rect" => Rect
+    "ellipse" | "oval" => Ellipse
     "roundRect" => {
       let adj = if !avlst.is_empty() {
         avlst[0]
       } else {
         round_rect_default_adj
       }
-      ShapeGeom::RoundRect(adj)
+      RoundRect(adj)
     }
-    "line" | "straightConnector1" => ShapeGeom::Line
-    _ => ShapeGeom::Other(prst, avlst)
+    "line" | "straightConnector1" => Line
+    _ => Other(prst, avlst)
   }
 }
 
@@ -1156,9 +1156,9 @@ pub fn parse_geom(prst : String, avlst : Array[Int32]) -> ShapeGeom {
 /// Parse connector geometry with adjustment values.
 pub fn parse_connector_geom(prst : String, avlst : Array[Int32]) -> ShapeGeom {
   if prst == "straightConnector1" || prst == "line" {
-    ShapeGeom::Line
+    Line
   } else {
-    ShapeGeom::Connector(prst, avlst)
+    Connector(prst, avlst)
   }
 }
 
@@ -1166,13 +1166,13 @@ pub fn parse_connector_geom(prst : String, avlst : Array[Int32]) -> ShapeGeom {
 /// Convert ShapeGeom back to OOXML preset geometry name.
 pub fn ShapeGeom::to_prst(self : ShapeGeom) -> String {
   match self {
-    ShapeGeom::Rect => "rect"
-    ShapeGeom::Ellipse => "ellipse"
-    ShapeGeom::RoundRect(_) => "roundRect"
-    ShapeGeom::Line => "line"
-    ShapeGeom::Connector(prst, _) => prst
-    ShapeGeom::Other(s, _) => s
-    ShapeGeom::Custom(_) => "custGeom"
+    Rect => "rect"
+    Ellipse => "ellipse"
+    RoundRect(_) => "roundRect"
+    Line => "line"
+    Connector(prst, _) => prst
+    Other(s, _) => s
+    Custom(_) => "custGeom"
   }
 }
 
@@ -1676,7 +1676,7 @@ pub fn with_fresh_nv_ids(shape : Shape, next : Ref[Int32]) -> Shape {
   let nv_id = next.val
   match shape.kind {
     GroupShape(grp) if shape.ole_xml.is_empty() => {
-      let children = grp.children.map(fn(c) { with_fresh_nv_ids(c, next) })
+      let children = grp.children.map(c => with_fresh_nv_ids(c, next))
       { ..shape, nv_id, kind: GroupShape({ ..grp, children, }), }
     }
     _ => { ..shape, nv_id, }

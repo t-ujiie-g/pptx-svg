@@ -9,9 +9,9 @@ fn with_table(
   shape_idx : Int32,
   f : (@ooxml.TableData) -> String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     match arr[local_idx].kind {
-      @ooxml.ShapeKind::TableShape(t) => f(t)
+      TableShape(t) => f(t)
       _ => "ERROR:shape is not a table"
     }
   })
@@ -39,7 +39,7 @@ pub fn update_table_cell_text(
   col : Int32,
   text : String,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if row < 0 || row >= t.rows.length() {
       return "ERROR:row index out of range"
     }
@@ -69,7 +69,7 @@ pub fn add_table_row(
   shape_idx : Int32,
   after_row : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     let height = if !t.rows.is_empty() {
       let ref_idx = if after_row >= 0 && after_row < t.rows.length() {
         after_row
@@ -96,7 +96,7 @@ pub fn delete_table_row(
   shape_idx : Int32,
   row : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if t.rows.length() <= 1 {
       return "ERROR:cannot delete the last row"
     }
@@ -119,7 +119,7 @@ pub fn add_table_column(
   after_col : Int32,
   width_emu : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     let ncols = t.col_widths.length()
     let insert_at = clamp_insert_index(after_col, ncols)
     let width = if width_emu > 0 {
@@ -149,7 +149,7 @@ pub fn delete_table_column(
   shape_idx : Int32,
   col : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if t.col_widths.length() <= 1 {
       return "ERROR:cannot delete the last column"
     }

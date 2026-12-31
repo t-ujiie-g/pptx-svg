@@ -85,7 +85,7 @@ fn[T] array_splice(
 /// or "ERROR:<message>".
 #export_name("get_text_layout")
 pub fn get_text_layout(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let scale = get_scale()
     let tl = @renderer.build_text_layout(
@@ -109,7 +109,7 @@ pub fn hit_test_text(
   x_emu : Int32,
   y_emu : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let scale = get_scale()
     let tl = @renderer.build_text_layout(
@@ -145,7 +145,7 @@ pub fn replace_text_range(
   end_char : Int32,
   new_text : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let nparas = shape.paragraphs.length()
     let swap = start_para > end_para ||

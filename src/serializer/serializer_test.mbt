@@ -137,18 +137,15 @@ test "serialize_slide with colored background" {
 
 ///|
 test "serialize_slide with single shape" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 100000,
-      y: 200000,
-      cx: 500000,
-      cy: 300000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 100000,
+    y: 200000,
+    cx: 500000,
+    cy: 300000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = {
     slide_size: @ooxml.SlideSize::default(),
     background: @ooxml.Color::white(),
@@ -176,18 +173,15 @@ test "serialize_slide with single shape" {
 ///|
 test "serialize_slide shape with blur effect" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: { ..@ooxml.EffectList::none(), blur: { rad: 76200, }, },
   }
   let slide : @ooxml.SlideData = {
@@ -211,18 +205,15 @@ test "serialize_slide shape with blur effect" {
 ///|
 test "serialize_slide shape with outer shadow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       outer_shadow: {
@@ -259,18 +250,15 @@ test "serialize_slide shape with outer shadow" {
 ///|
 test "serialize_slide shape with glow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       glow: { rad: 228600, color: @ooxml.parse_hex_color("FFC000"), },
@@ -296,18 +284,15 @@ test "serialize_slide shape with glow" {
 ///|
 test "serialize_slide shape with preset shadow" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 0,
-        y: 0,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     effects: {
       ..@ooxml.EffectList::none(),
       prst_shadow: {
@@ -339,18 +324,15 @@ test "serialize_slide shape with preset shadow" {
 
 ///|
 test "serialize_slide fill overlay" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 0,
-      y: 0,
-      cx: 500000,
-      cy: 300000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 500000,
+    cy: 300000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let shape = {
     ..shape,
     effects: {
@@ -383,18 +365,15 @@ test "serialize_slide fill overlay" {
 
 ///|
 test "serialize_slide fill overlay with alpha" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 0,
-      y: 0,
-      cx: 500000,
-      cy: 300000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 500000,
+    cy: 300000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let shape = {
     ..shape,
     effects: {
@@ -426,18 +405,15 @@ test "serialize_slide fill overlay with alpha" {
 
 ///|
 test "serialize_slide no effectLst when none" {
-  let shape = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    {
-      x: 0,
-      y: 0,
-      cx: 500000,
-      cy: 300000,
-      rot: 0,
-      flip_h: false,
-      flip_v: false,
-    },
-  )
+  let shape = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 500000,
+    cy: 300000,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = {
     slide_size: @ooxml.SlideSize::default(),
     background: @ooxml.Color::white(),
@@ -461,35 +437,29 @@ test "serialize_slide no effectLst when none" {
 ///|
 test "restore round-trip: serialize is idempotent after parse_slide" {
   let shape1 : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 100000,
-        y: 200000,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 100000,
+      y: 200000,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: { r: 200, g: 100, b: 50, alpha: 255, },
     stroke: { r: 0, g: 0, b: 0, alpha: 255, },
     stroke_w: 12700,
   }
   let shape2 : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Ellipse),
-      {
-        x: 700000,
-        y: 100000,
-        cx: 400000,
-        cy: 400000,
-        rot: 5400000,
-        flip_h: true,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Ellipse), {
+      x: 700000,
+      y: 100000,
+      cx: 400000,
+      cy: 400000,
+      rot: 5400000,
+      flip_h: true,
+      flip_v: false,
+    }),
     fill: { r: 30, g: 144, b: 255, alpha: 255, },
   }
   let slide : @ooxml.SlideData = {
@@ -564,18 +534,15 @@ test "serialize round-trips underline style and uFill color" {
 ///|
 test "parse_shapes_xml round-trips a serialized shape" {
   let shape : @ooxml.Shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      {
-        x: 100000,
-        y: 200000,
-        cx: 500000,
-        cy: 300000,
-        rot: 0,
-        flip_h: false,
-        flip_v: false,
-      },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 100000,
+      y: 200000,
+      cx: 500000,
+      cy: 300000,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     fill: { r: 200, g: 100, b: 50, alpha: 255, },
   }
   let xml = @serializer.serialize_shape(shape)
@@ -587,7 +554,7 @@ test "parse_shapes_xml round-trips a serialized shape" {
   assert_eq(s.transform.cx, 500000)
   assert_eq(s.transform.cy, 300000)
   let is_rect = match s.kind {
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect) => true
+    AutoShape(Rect) => true
     _ => false
   }
   assert_true(is_rect)
@@ -631,8 +598,7 @@ test "custGeom per-path fill / stroke / coordinate space round-trip" {
     @ooxml.SlideSize::default(),
     @ooxml.ThemeData::default(),
   )
-  guard slide.shapes[0].kind
-    is @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Custom(data)) else {
+  guard slide.shapes[0].kind is AutoShape(Custom(data)) else {
     fail("expected custGeom")
   }
   // The first path's space is the default; the second carries its own.
@@ -662,7 +628,7 @@ test "chart graphicFrame round-trips with its current transform" {
     "<c:chart r:id=\"rId2\"/></a:graphicData></a:graphic></p:graphicFrame>"
   let shapes = @ooxml.parse_shapes_xml(frame, @ooxml.ThemeData::default())
   assert_eq(shapes.length(), 1)
-  assert_true(shapes[0].kind is @ooxml.ShapeKind::ChartShape(_))
+  assert_true(shapes[0].kind is ChartShape(_))
   // Unmoved: written back unchanged.
   assert_eq(@serializer.serialize_shape(shapes[0]), frame)
   // Moved and resized: only the p:xfrm changes.
@@ -682,10 +648,15 @@ test "chart graphicFrame round-trips with its current transform" {
 
 ///|
 test "serialize_slide keeps p:cNvPr ids unique, first use wins" {
-  let base = @ooxml.Shape::default_with(
-    @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-    { x: 0, y: 0, cx: 100, cy: 100, rot: 0, flip_h: false, flip_v: false, },
-  )
+  let base = @ooxml.Shape::default_with(AutoShape(Rect), {
+    x: 0,
+    y: 0,
+    cx: 100,
+    cy: 100,
+    rot: 0,
+    flip_h: false,
+    flip_v: false,
+  })
   let slide : @ooxml.SlideData = {
     slide_size: @ooxml.SlideSize::default(),
     background: @ooxml.Color::none(),
@@ -720,10 +691,15 @@ test "serialize_slide keeps p:cNvPr ids unique, first use wins" {
 ///|
 test "serialize_shape writes p:cNvPr hidden" {
   let shape = {
-    ..@ooxml.Shape::default_with(
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::Rect),
-      { x: 0, y: 0, cx: 100, cy: 100, rot: 0, flip_h: false, flip_v: false, },
-    ),
+    ..@ooxml.Shape::default_with(AutoShape(Rect), {
+      x: 0,
+      y: 0,
+      cx: 100,
+      cy: 100,
+      rot: 0,
+      flip_h: false,
+      flip_v: false,
+    }),
     nv_id: 3,
     nv_name: "H",
     nv_hidden: true,

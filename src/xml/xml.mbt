@@ -350,7 +350,7 @@ fn Parser::parse_children(self : Parser, depth : Int32) -> Array[XmlNode] {
                 self.skip_str("]]>")
               }
               if !text.is_empty() {
-                children.push(XmlNode::Text(text))
+                children.push(Text(text))
               }
             } else {
               let _ = self.read_until_char('>')
@@ -376,11 +376,11 @@ fn Parser::parse_children(self : Parser, depth : Int32) -> Array[XmlNode] {
                   if !self.at_end() {
                     self.advance()
                   }
-                  children.push(XmlNode::Element(tag, attrs, []))
+                  children.push(Element(tag, attrs, []))
                 } else if ec == '>' {
                   self.advance()
                   let ch = self.parse_children(depth + 1)
-                  children.push(XmlNode::Element(tag, attrs, ch))
+                  children.push(Element(tag, attrs, ch))
                 }
               }
             } else {
@@ -392,7 +392,7 @@ fn Parser::parse_children(self : Parser, depth : Int32) -> Array[XmlNode] {
         let text = self.read_until_char('<')
         // Keep whitespace-only text: it is significant in `<a:t xml:space="preserve">`.
         if !text.is_empty() {
-          children.push(XmlNode::Text(decode_entities(text)))
+          children.push(Text(decode_entities(text)))
         }
       }
     }
@@ -479,8 +479,8 @@ pub fn parse_xml(src : String) -> Array[XmlNode] {
 /// Get the children of an Element node (empty for Text nodes).
 pub fn get_children(node : XmlNode) -> Array[XmlNode] {
   match node {
-    XmlNode::Element(_, _, children) => children
-    XmlNode::Text(_) => []
+    Element(_, _, children) => children
+    Text(_) => []
   }
 }
 
@@ -488,8 +488,8 @@ pub fn get_children(node : XmlNode) -> Array[XmlNode] {
 /// Get the tag name of an Element node, or "" for Text nodes.
 pub fn get_tag(node : XmlNode) -> String {
   match node {
-    XmlNode::Element(t, _, _) => t
-    XmlNode::Text(_) => ""
+    Element(t, _, _) => t
+    Text(_) => ""
   }
 }
 
@@ -497,7 +497,7 @@ pub fn get_tag(node : XmlNode) -> String {
 /// Get an attribute value by name, or None if absent.
 pub fn get_attr(node : XmlNode, name : String) -> String? {
   match node {
-    XmlNode::Element(_, attrs, _) => {
+    Element(_, attrs, _) => {
       for attr in attrs {
         if attr.name == name {
           return Some(attr.value)
@@ -505,7 +505,7 @@ pub fn get_attr(node : XmlNode, name : String) -> String? {
       }
       None
     }
-    XmlNode::Text(_) => None
+    Text(_) => None
   }
 }
 
@@ -514,7 +514,7 @@ pub fn get_attr(node : XmlNode, name : String) -> String? {
 pub fn find_child(nodes : Array[XmlNode], tag : String) -> XmlNode? {
   for node in nodes {
     match node {
-      XmlNode::Element(t, _, _) => if t == tag { return Some(node) }
+      Element(t, _, _) => if t == tag { return Some(node) }
       _ => ()
     }
   }
@@ -527,7 +527,7 @@ pub fn find_children(nodes : Array[XmlNode], tag : String) -> Array[XmlNode] {
   let result : Array[XmlNode] = []
   for node in nodes {
     match node {
-      XmlNode::Element(t, _, _) => if t == tag { result.push(node) }
+      Element(t, _, _) => if t == tag { result.push(node) }
       _ => ()
     }
   }
@@ -541,7 +541,7 @@ pub fn find_descendant(nodes : Array[XmlNode], local_name : String) -> XmlNode? 
   let suffix = ":" + local_name
   for node in nodes {
     match node {
-      XmlNode::Element(t, _, _) => {
+      Element(t, _, _) => {
         if t == local_name || str_ends_with(t, suffix) {
           return Some(node)
         }
@@ -559,12 +559,12 @@ pub fn find_descendant(nodes : Array[XmlNode], local_name : String) -> XmlNode? 
 /// Get all Text content within a node (concatenates Text children).
 pub fn get_text_content(node : XmlNode) -> String {
   match node {
-    XmlNode::Text(t) => t
-    XmlNode::Element(_, _, children) => {
+    Text(t) => t
+    Element(_, _, children) => {
       let mut result = ""
       for child in children {
         match child {
-          XmlNode::Text(t) => result = result + t
+          Text(t) => result = result + t
           _ => ()
         }
       }
@@ -849,8 +849,8 @@ pub fn split_by_space(s : String) -> Array[String] {
 /// Serialize an XmlNode back to raw XML string.
 pub fn serialize_node(node : XmlNode) -> String {
   match node {
-    XmlNode::Text(s) => xml_escape(s)
-    XmlNode::Element(tag, attrs, children) => {
+    Text(s) => xml_escape(s)
+    Element(tag, attrs, children) => {
       let mut out = "<" + tag
       for kv in attrs {
         out = out + " " + kv.name + "=\"" + xml_escape(kv.value) + "\""

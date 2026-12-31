@@ -12,7 +12,7 @@ priv struct MergeBlock {
 /// cells' hMerge/vMerge flags are not trusted: some generators omit hMerge.
 fn TableData::merge_blocks(self : TableData) -> Array[MergeBlock] {
   let nrows = self.rows.length()
-  let covered = self.rows.map(fn(r) { Array::make(r.cells.length(), false) })
+  let covered = self.rows.map(r => Array::make(r.cells.length(), false))
   let blocks : Array[MergeBlock] = []
   for r in 0..<nrows {
     let cells = self.rows[r].cells
@@ -105,9 +105,7 @@ pub fn TableData::insert_row(
       b.row = b.row + 1
     }
   }
-  let cells = Array::makei(self.col_widths.length(), fn(_) {
-    TableCell::empty()
-  })
+  let cells = Array::makei(self.col_widths.length(), _ => TableCell::empty())
   self.rows.insert(at, { height, cells, })
   self.apply_merge_blocks(blocks)
 }
@@ -133,7 +131,7 @@ pub fn TableData::delete_row(self : TableData, at : Int32) -> Unit {
     }
   }
   self.rows.remove(at) |> ignore
-  self.apply_merge_blocks(blocks.filter(fn(b) { b.rows > 0 }))
+  self.apply_merge_blocks(blocks.filter(b => b.rows > 0))
 }
 
 ///|
@@ -193,5 +191,5 @@ pub fn TableData::delete_column(self : TableData, at : Int32) -> Unit {
       row.cells.remove(at) |> ignore
     }
   }
-  self.apply_merge_blocks(blocks.filter(fn(b) { b.cols > 0 }))
+  self.apply_merge_blocks(blocks.filter(b => b.cols > 0))
 }

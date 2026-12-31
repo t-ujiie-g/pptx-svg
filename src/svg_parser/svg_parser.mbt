@@ -418,7 +418,7 @@ fn parse_text_from_svg(text_node : @xml.XmlNode) -> Array[@ooxml.TextParagraph] 
   let children = @xml.get_children(text_node)
   for child in children {
     match child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         if tag == "tspan" {
           let align = get_da(child, "para-align")
           let level = get_dai(child, "para-lvl")
@@ -426,7 +426,7 @@ fn parse_text_from_svg(text_node : @xml.XmlNode) -> Array[@ooxml.TextParagraph] 
           let tspan_children = @xml.get_children(child)
           for tspan_child in tspan_children {
             match tspan_child {
-              @xml.XmlNode::Element(rtag, _, _) =>
+              Element(rtag, _, _) =>
                 if rtag == "tspan" {
                   let run_node = tspan_child
                   let text = @xml.get_text_content(run_node)
@@ -481,7 +481,7 @@ fn parse_text_from_svg(text_node : @xml.XmlNode) -> Array[@ooxml.TextParagraph] 
                     math_xml: @xml.xml_unescape(get_da(run_node, "math-xml")),
                   })
                 }
-              @xml.XmlNode::Text(text) =>
+              Text(text) =>
                 if !text.is_empty() {
                   runs.push({
                     text,
@@ -586,8 +586,8 @@ fn parse_shape_from_g(g_node : @xml.XmlNode) -> @ooxml.Shape {
   let kind : @ooxml.ShapeKind = match shape_type {
     "picture" =>
       // The SVG has no picture rId; the original rels are kept.
-      @ooxml.ShapeKind::Picture("")
-    "chart" => @ooxml.ShapeKind::ChartShape(@ooxml.ChartData::empty())
+      Picture("")
+    "chart" => ChartShape(@ooxml.ChartData::empty())
     "table" => {
       // Table shapes carry no inline data in SVG for now — use empty table
       let table_data : @ooxml.TableData = {
@@ -601,7 +601,7 @@ fn parse_shape_from_g(g_node : @xml.XmlNode) -> @ooxml.Shape {
         band_row: false,
         band_col: false,
       }
-      @ooxml.ShapeKind::TableShape(table_data)
+      TableShape(table_data)
     }
     "group" => {
       let grp_children = parse_group_children_from_g(g_node)
@@ -612,7 +612,7 @@ fn parse_shape_from_g(g_node : @xml.XmlNode) -> @ooxml.Shape {
         ch_ext_cy: get_dai(g_node, "grp-ch-ext-cy"),
         children: grp_children,
       }
-      @ooxml.ShapeKind::GroupShape(grp_data)
+      GroupShape(grp_data)
     }
     _ => {
       let geom = if geom_str == "custGeom" {
@@ -642,7 +642,7 @@ fn parse_shape_from_g(g_node : @xml.XmlNode) -> @ooxml.Shape {
           @ooxml.parse_geom(geom_str, [])
         }
       }
-      @ooxml.ShapeKind::AutoShape(geom)
+      AutoShape(geom)
     }
   }
 
@@ -650,7 +650,7 @@ fn parse_shape_from_g(g_node : @xml.XmlNode) -> @ooxml.Shape {
   let mut paragraphs : Array[@ooxml.TextParagraph] = []
   for child in children {
     match child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         if tag == "text" {
           paragraphs = parse_text_from_svg(child)
         }
@@ -796,7 +796,7 @@ fn parse_group_children_from_g(group_g : @xml.XmlNode) -> Array[@ooxml.Shape] {
   let g_children = @xml.get_children(group_g)
   for g_child in g_children {
     match g_child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         if tag == "g" {
           let st = get_da(g_child, "shape-type")
           if !st.is_empty() {
@@ -805,7 +805,7 @@ fn parse_group_children_from_g(group_g : @xml.XmlNode) -> Array[@ooxml.Shape] {
             let inner_ch = @xml.get_children(g_child)
             for inner_child in inner_ch {
               match inner_child {
-                @xml.XmlNode::Element(tag2, _, _) =>
+                Element(tag2, _, _) =>
                   if tag2 == "g" {
                     let st2 = get_da(inner_child, "shape-type")
                     if !st2.is_empty() {
@@ -908,7 +908,7 @@ pub fn parse_svg_to_slide(svg_string : String) -> @ooxml.SlideData {
   let svg_children = @xml.get_children(svg_node)
   for svg_child in svg_children {
     match svg_child {
-      @xml.XmlNode::Element(tag, _, _) =>
+      Element(tag, _, _) =>
         if tag == "g" {
           let st = get_da(svg_child, "shape-type")
           if !st.is_empty() {

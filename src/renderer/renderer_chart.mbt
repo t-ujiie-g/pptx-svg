@@ -138,12 +138,12 @@ fn is_pie_or_donut_chart(groups : Array[@ooxml.ChartGroup]) -> Bool {
     return false
   }
   match groups[0].chart_type {
-    @ooxml.ChartKind::PieChart
-    | @ooxml.ChartKind::DoughnutChart
-    | @ooxml.ChartKind::OfPieChart
-    | @ooxml.ChartKind::TreemapChart
-    | @ooxml.ChartKind::SunburstChart
-    | @ooxml.ChartKind::FunnelChart => true
+    PieChart
+    | DoughnutChart
+    | OfPieChart
+    | TreemapChart
+    | SunburstChart
+    | FunnelChart => true
     _ => false
   }
 }
@@ -155,7 +155,7 @@ fn is_horizontal_bar(groups : Array[@ooxml.ChartGroup]) -> Bool {
     return false
   }
   match groups[0].chart_type {
-    @ooxml.ChartKind::BarChart => groups[0].bar_dir == "bar"
+    BarChart => groups[0].bar_dir == "bar"
     _ => false
   }
 }
@@ -167,7 +167,7 @@ fn is_radar_chart(groups : Array[@ooxml.ChartGroup]) -> Bool {
     return false
   }
   match groups[0].chart_type {
-    @ooxml.ChartKind::RadarChart => true
+    RadarChart => true
     _ => false
   }
 }
@@ -288,40 +288,25 @@ fn render_chart_group(
   axes : Array[@ooxml.ChartAxis],
 ) -> String {
   match group.chart_type {
-    @ooxml.ChartKind::BarChart =>
-      render_bar_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::LineChart =>
-      render_line_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::PieChart =>
-      render_pie_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::DoughnutChart =>
-      render_donut_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::ScatterChart =>
-      render_scatter_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::AreaChart =>
-      render_area_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::RadarChart =>
-      render_radar_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::BubbleChart =>
-      render_bubble_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::StockChart =>
-      render_stock_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::SurfaceChart =>
-      render_surface_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::OfPieChart =>
-      render_pie_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::WaterfallChart =>
+    BarChart => render_bar_chart(group, px_, py, pw, ph, colors, axes)
+    LineChart => render_line_chart(group, px_, py, pw, ph, colors, axes)
+    PieChart => render_pie_chart(group, px_, py, pw, ph, colors)
+    DoughnutChart => render_donut_chart(group, px_, py, pw, ph, colors)
+    ScatterChart => render_scatter_chart(group, px_, py, pw, ph, colors)
+    AreaChart => render_area_chart(group, px_, py, pw, ph, colors, axes)
+    RadarChart => render_radar_chart(group, px_, py, pw, ph, colors, axes)
+    BubbleChart => render_bubble_chart(group, px_, py, pw, ph, colors)
+    StockChart => render_stock_chart(group, px_, py, pw, ph, colors)
+    SurfaceChart => render_surface_chart(group, px_, py, pw, ph, colors)
+    OfPieChart => render_pie_chart(group, px_, py, pw, ph, colors)
+    WaterfallChart =>
       render_waterfall_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::TreemapChart =>
-      render_treemap_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::SunburstChart =>
-      render_sunburst_chart(group, px_, py, pw, ph, colors)
-    @ooxml.ChartKind::HistogramChart =>
-      render_bar_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::BoxWhiskerChart =>
+    TreemapChart => render_treemap_chart(group, px_, py, pw, ph, colors)
+    SunburstChart => render_sunburst_chart(group, px_, py, pw, ph, colors)
+    HistogramChart => render_bar_chart(group, px_, py, pw, ph, colors, axes)
+    BoxWhiskerChart =>
       render_box_whisker_chart(group, px_, py, pw, ph, colors, axes)
-    @ooxml.ChartKind::FunnelChart =>
-      render_funnel_chart(group, px_, py, pw, ph, colors)
+    FunnelChart => render_funnel_chart(group, px_, py, pw, ph, colors)
   }
 }
 
@@ -1239,7 +1224,7 @@ fn render_axes(
     "\" stroke-width=\"0.5\"/>"
   let is_xy = if !groups.is_empty() {
     match groups[0].chart_type {
-      @ooxml.ChartKind::ScatterChart | @ooxml.ChartKind::BubbleChart => true
+      ScatterChart | BubbleChart => true
       _ => false
     }
   } else {
@@ -1417,9 +1402,7 @@ fn render_legend(
   for gi in 0..<groups.length() {
     let group = groups[gi]
     let is_pie = match group.chart_type {
-      @ooxml.ChartKind::PieChart
-      | @ooxml.ChartKind::DoughnutChart
-      | @ooxml.ChartKind::OfPieChart => true
+      PieChart | DoughnutChart | OfPieChart => true
       _ => false
     }
     if is_pie {
@@ -1533,7 +1516,7 @@ fn get_dpt_color(
 fn get_num_values(src : @ooxml.AxisDataSource) -> Array[Int32] {
   let result : Array[Int32] = []
   match src {
-    @ooxml.AxisDataSource::NumSource(_, data) =>
+    NumSource(_, data) =>
       for i in 0..<data.points.length() {
         result.push(parse_chart_num(data.points[i].value))
       }
@@ -1547,8 +1530,8 @@ fn get_num_values(src : @ooxml.AxisDataSource) -> Array[Int32] {
 fn get_cat_labels(src : @ooxml.AxisDataSource) -> Array[String] {
   let result : Array[String] = []
   let points = match src {
-    @ooxml.AxisDataSource::StrSource(_, data) => data.points
-    @ooxml.AxisDataSource::NumSource(_, data) => data.points
+    StrSource(_, data) => data.points
+    NumSource(_, data) => data.points
     _ => return result
   }
   for i in 0..<points.length() {
@@ -1620,7 +1603,7 @@ fn pct_stacked_val(
 /// Get the numeric format code from an AxisDataSource (e.g. "0%", "General").
 fn get_num_format(src : @ooxml.AxisDataSource) -> String {
   match src {
-    @ooxml.AxisDataSource::NumSource(_, data) =>
+    NumSource(_, data) =>
       if data.format_code.is_empty() {
         "General"
       } else {
@@ -1772,11 +1755,11 @@ fn get_value_axis_max(groups : Array[@ooxml.ChartGroup]) -> Int32 {
   }
   let group = groups[0]
   match group.chart_type {
-    @ooxml.ChartKind::ScatterChart | @ooxml.ChartKind::BubbleChart => {
+    ScatterChart | BubbleChart => {
       let (_, y_max, _) = get_xy_range(group.series)
       y_max
     }
-    @ooxml.ChartKind::StockChart => {
+    StockChart => {
       let mut max_val = 0
       for si in 0..<group.series.length() {
         let vals = get_num_values(group.series[si].val)
@@ -2089,13 +2072,7 @@ fn render_bar_data_labels(
   is_horizontal : Bool,
 ) -> String {
   let ns = group.series.length()
-  let cats = get_cat_labels(
-    if ns > 0 {
-      group.series[0].cat
-    } else {
-      @ooxml.AxisDataSource::NoData
-    },
-  )
+  let cats = get_cat_labels(if ns > 0 { group.series[0].cat } else { NoData })
   let nc = cats.length()
   let group_dl = group.data_labels
   let cat_size = if is_horizontal { ph } else { pw }
@@ -2242,13 +2219,7 @@ fn render_xy_data_labels(
   nc : Int32,
 ) -> String {
   let ns = group.series.length()
-  let cats = get_cat_labels(
-    if ns > 0 {
-      group.series[0].cat
-    } else {
-      @ooxml.AxisDataSource::NoData
-    },
-  )
+  let cats = get_cat_labels(if ns > 0 { group.series[0].cat } else { NoData })
   let group_dl = group.data_labels
   let mut svg = ""
   for si in 0..<ns {
