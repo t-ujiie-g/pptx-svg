@@ -23,6 +23,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: MoonBit format and lint
+        run: |
+          moon version --all
+          moon fmt --check
+          moon check --target all --deny-warn
+
+      # moon check rewrites pkg.generated.mbti; a diff means an uncommitted API change.
+      - name: Generated interfaces are committed
+        run: git diff --exit-code -- '*.mbti'
+
       - name: MoonBit unit tests
         run: npm run test:moon
 

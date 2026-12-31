@@ -83,8 +83,9 @@ fn[T] array_splice(
 ///|
 /// A shape's text geometry as JSON (EMU; schema in `@renderer.build_text_layout`),
 /// or "ERROR:<message>".
+#export_name("get_text_layout")
 pub fn get_text_layout(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let scale = get_scale()
     let tl = @renderer.build_text_layout(
@@ -101,13 +102,14 @@ pub fn get_text_layout(slide_idx : Int32, shape_idx : Int32) -> String {
 ///|
 /// The caret position at an EMU point: `{paraIdx, runIdx, charOffset, paraOffset}`
 /// (offsets within the run / paragraph), or "ERROR:<message>".
+#export_name("hit_test_text")
 pub fn hit_test_text(
   slide_idx : Int32,
   shape_idx : Int32,
   x_emu : Int32,
   y_emu : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let scale = get_scale()
     let tl = @renderer.build_text_layout(
@@ -133,6 +135,7 @@ pub fn hit_test_text(
 ///|
 /// Replace a paragraph-offset range with `new_text`, keeping the boundary runs' formatting:
 /// start == end inserts, "" deletes, `\n` splits paragraphs. Returns the shape SVG.
+#export_name("replace_text_range")
 pub fn replace_text_range(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -142,7 +145,7 @@ pub fn replace_text_range(
   end_char : Int32,
   new_text : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let nparas = shape.paragraphs.length()
     let swap = start_para > end_para ||

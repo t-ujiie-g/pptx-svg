@@ -223,12 +223,12 @@ test "parse_geom other" {
 test "parse_geom roundRect adj" {
   // Empty avlst → default 16667
   match @ooxml.parse_geom("roundRect", []) {
-    @ooxml.ShapeGeom::RoundRect(adj) => assert_eq(adj, 16667)
+    RoundRect(adj) => assert_eq(adj, 16667)
     _ => fail("expected RoundRect")
   }
   // Author-specified adj preserved
   match @ooxml.parse_geom("roundRect", [50000]) {
-    @ooxml.ShapeGeom::RoundRect(adj) => assert_eq(adj, 50000)
+    RoundRect(adj) => assert_eq(adj, 50000)
     _ => fail("expected RoundRect")
   }
 }
@@ -1192,7 +1192,7 @@ test "parse_diagram_drawing extracts dsp shapes" {
   assert_eq(shapes.length(), 1)
   assert_true(
     match shapes[0].kind {
-      @ooxml.ShapeKind::AutoShape(@ooxml.ShapeGeom::RoundRect(_)) => true
+      AutoShape(RoundRect(_)) => true
       _ => false
     },
   )
@@ -1249,9 +1249,7 @@ test "p:cNvPr id, name, descr and title are parsed; fresh ids reach group childr
   let shapes = @ooxml.parse_shapes_xml(xml, @ooxml.ThemeData::default())
   assert_eq(shapes[0].nv_id, 4)
   assert_eq(@ooxml.max_nv_id(shapes), 9)
-  guard shapes[0].kind is @ooxml.ShapeKind::GroupShape(grp) else {
-    fail("not a group")
-  }
+  guard shapes[0].kind is GroupShape(grp) else { fail("not a group") }
   let child = grp.children[0]
   assert_eq(
     (child.nv_id, child.nv_name, child.nv_descr, child.nv_title),
@@ -1259,9 +1257,7 @@ test "p:cNvPr id, name, descr and title are parsed; fresh ids reach group childr
   )
   let fresh = @ooxml.with_fresh_nv_ids(shapes[0], { val: 9, })
   assert_eq(fresh.nv_id, 10)
-  guard fresh.kind is @ooxml.ShapeKind::GroupShape(fgrp) else {
-    fail("not a group")
-  }
+  guard fresh.kind is GroupShape(fgrp) else { fail("not a group") }
   assert_eq(fgrp.children[0].nv_id, 11)
 }
 
@@ -1272,8 +1268,8 @@ fn merge_table(
   spec : Array[Array[(Int32, Int32, Bool, Bool)]],
   marked : (Int32, Int32),
 ) -> @ooxml.TableData {
-  let rows = spec.mapi(fn(r, row) {
-    let cells = row.mapi(fn(c, s) {
+  let rows = spec.mapi((r, row) => {
+    let cells = row.mapi((c, s) => {
       let (gs, rs, h, v) = s
       {
         ..@ooxml.TableCell::empty(),
@@ -1307,9 +1303,9 @@ fn merge_table(
 /// Each row as "anchor/covered" codes: "{cols}x{rows}" for an anchor, H / V / HV for a
 /// covered cell, "." otherwise.
 fn merge_layout(t : @ooxml.TableData) -> Array[String] {
-  t.rows.map(fn(row) {
+  t.rows.map(row => {
     row.cells
-    .map(fn(c) {
+    .map(c => {
       if c.h_merge && c.v_merge {
         "HV"
       } else if c.h_merge {

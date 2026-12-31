@@ -2,8 +2,8 @@
 /// Recursively extract plain text from OMML math elements (m:t nodes).
 fn extract_math_text(node : @xml.XmlNode) -> String {
   match node {
-    @xml.XmlNode::Text(s) => s
-    @xml.XmlNode::Element(tag, _, children) =>
+    Text(s) => s
+    Element(tag, _, children) =>
       if tag == "m:t" {
         let mut t = ""
         for child in children {

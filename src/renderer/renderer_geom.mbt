@@ -244,7 +244,7 @@ fn safe_div(n : Double, d : Double) -> Double {
 
 ///|
 fn Formula::eval(self : Formula, env : GuideEnv) -> Double {
-  let v = fn(op : Operand) { env.value(op) }
+  let v = (op : Operand) => env.value(op)
   match self {
     Val(x) => x
     AddSub(a, b, c) => v(a) + v(b) - v(c)
@@ -425,10 +425,8 @@ fn render_geom_path(
   let oy = y_off.to_double()
   let mut sx = if path_w > 0.0 { shape_w / path_w } else { 1.0 }
   let mut sy = if path_h > 0.0 { shape_h / path_h } else { 1.0 }
-  let pt = fn(x : Operand, y : Operand) {
-    (env.value(x) * sx, env.value(y) * sy)
-  }
-  let fmt = fn(p : (Double, Double)) { dts(p.0 + ox) + " " + dts(p.1 + oy) }
+  let pt = (x : Operand, y : Operand) => (env.value(x) * sx, env.value(y) * sy)
+  let fmt = (p : (Double, Double)) => dts(p.0 + ox) + " " + dts(p.1 + oy)
   let mut cur = (0.0, 0.0)
   let mut d = ""
   for cmd in cmds {
@@ -591,7 +589,7 @@ fn styled_path_svg(
 ) -> String {
   let no_fill = a("fill", "none")
   let no_stroke = a("stroke", "none")
-  let path = fn(f : String, s : String) {
+  let path = (f : String, s : String) => {
     "<path d=\"" + d + "\"" + f + s + xform + "/>"
   }
   let outline = if stroked { path(no_fill, stroke) } else { "" }
@@ -627,7 +625,7 @@ fn render_styled_paths(
 ) -> String {
   let mut filled = ""
   let mut lines = ""
-  let emit = fn(d : String, mode : PathFill, stroked : Bool) {
+  let emit = (d : String, mode : PathFill, stroked : Bool) => {
     let svg = styled_path_svg(d, mode, stroked, fill, stroke, xform)
     if mode == NoFill {
       lines = lines + svg

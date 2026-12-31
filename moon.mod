@@ -17,3 +17,5 @@ source = "src"
 preferred_target = "wasm-gc"
 
 supported_targets = [ "wasm-gc", "js" ]
+
+warnings = "+unnecessary_annotation"

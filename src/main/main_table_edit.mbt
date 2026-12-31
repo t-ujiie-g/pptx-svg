@@ -9,9 +9,9 @@ fn with_table(
   shape_idx : Int32,
   f : (@ooxml.TableData) -> String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     match arr[local_idx].kind {
-      @ooxml.ShapeKind::TableShape(t) => f(t)
+      TableShape(t) => f(t)
       _ => "ERROR:shape is not a table"
     }
   })
@@ -31,6 +31,7 @@ fn clamp_insert_index(after : Int32, len : Int32) -> Int32 {
 
 ///|
 /// Set a cell's text, keeping its first run's formatting. Returns the shape SVG or "ERROR:...".
+#export_name("update_table_cell_text")
 pub fn update_table_cell_text(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -38,7 +39,7 @@ pub fn update_table_cell_text(
   col : Int32,
   text : String,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if row < 0 || row >= t.rows.length() {
       return "ERROR:row index out of range"
     }
@@ -62,12 +63,13 @@ pub fn update_table_cell_text(
 ///|
 /// Insert an empty row after `after_row` (-1 = top), widening merged cells it falls
 /// inside. Returns "OK:<new_row_idx>" or "ERROR:...".
+#export_name("add_table_row")
 pub fn add_table_row(
   slide_idx : Int32,
   shape_idx : Int32,
   after_row : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     let height = if !t.rows.is_empty() {
       let ref_idx = if after_row >= 0 && after_row < t.rows.length() {
         after_row
@@ -88,12 +90,13 @@ pub fn add_table_row(
 ///|
 /// Delete a row (one must remain); merged cells through it shrink, and one anchored
 /// on it moves down. Returns "OK" or "ERROR:<message>".
+#export_name("delete_table_row")
 pub fn delete_table_row(
   slide_idx : Int32,
   shape_idx : Int32,
   row : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if t.rows.length() <= 1 {
       return "ERROR:cannot delete the last row"
     }
@@ -109,13 +112,14 @@ pub fn delete_table_row(
 ///|
 /// Insert an empty column after `after_col` (-1 = left), widening merged cells it falls
 /// inside; `width_emu <= 0` copies a neighbour's width. Returns "OK:<new_col_idx>".
+#export_name("add_table_column")
 pub fn add_table_column(
   slide_idx : Int32,
   shape_idx : Int32,
   after_col : Int32,
   width_emu : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     let ncols = t.col_widths.length()
     let insert_at = clamp_insert_index(after_col, ncols)
     let width = if width_emu > 0 {
@@ -139,12 +143,13 @@ pub fn add_table_column(
 ///|
 /// Delete a column (one must remain); merged cells through it shrink, and one anchored
 /// in it moves right. Returns "OK" or "ERROR:...".
+#export_name("delete_table_column")
 pub fn delete_table_column(
   slide_idx : Int32,
   shape_idx : Int32,
   col : Int32,
 ) -> String {
-  with_table(slide_idx, shape_idx, fn(t) {
+  with_table(slide_idx, shape_idx, t => {
     if t.col_widths.length() <= 1 {
       return "ERROR:cannot delete the last column"
     }

@@ -79,7 +79,7 @@ fn with_run(
   run_idx : Int32,
   f : (@ooxml.Shape, @ooxml.TextParagraph, @ooxml.TextRun) -> String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     if para_idx < 0 || para_idx >= shape.paragraphs.length() {
       return "ERROR:paragraph index out of range"
@@ -210,8 +210,9 @@ fn split_string(s : String, sep : Char) -> Array[String] {
 ///|
 /// Render a single shape as SVG (0-indexed slide and shape).
 /// Returns the shape SVG with `<defs>` prepended, or "ERROR:<message>".
+#export_name("render_shape_svg")
 pub fn render_shape_svg(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let scale = get_scale()
     let slide_num = slide_idx + 1
@@ -245,6 +246,7 @@ pub fn render_shape_svg(slide_idx : Int32, shape_idx : Int32) -> String {
 
 ///|
 /// Set a shape's position, size and rotation (EMU); returns the re-rendered shape SVG.
+#export_name("update_shape_transform")
 pub fn update_shape_transform(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -254,7 +256,7 @@ pub fn update_shape_transform(
   cy : Int32,
   rot : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     arr[local_idx] = {
       ..shape,
@@ -276,6 +278,7 @@ pub fn update_shape_transform(
 ///|
 /// Set several transforms from `"shapeIdx,x,y,cx,cy,rot;..."` (EMU, rot in 1/60000°). All
 /// indices are validated before anything changes. Returns "OK:<count>" or "ERROR:...".
+#export_name("update_shapes_transform")
 pub fn update_shapes_transform(
   slide_idx : Int32,
   items_data : String,
@@ -336,6 +339,7 @@ pub fn update_shapes_transform(
 
 ///|
 /// Update a text run's content and return the shape's re-rendered SVG.
+#export_name("update_shape_text")
 pub fn update_shape_text(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -343,7 +347,7 @@ pub fn update_shape_text(
   run_idx : Int32,
   text : String,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     para.runs[run_idx] = { ..run, text, }
     g_modified.val[slide_idx] = true
     render_shape_svg(slide_idx, shape_idx)
@@ -352,6 +356,7 @@ pub fn update_shape_text(
 
 ///|
 /// Update a shape's solid fill color (RGB 0-255) and return re-rendered SVG.
+#export_name("update_shape_fill")
 pub fn update_shape_fill(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -359,7 +364,7 @@ pub fn update_shape_fill(
   g : Int32,
   b : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     arr[local_idx] = {
       ..arr[local_idx],
       fill: ({ r, g, b, alpha: 255, } : @ooxml.Color),
@@ -371,8 +376,9 @@ pub fn update_shape_fill(
 
 ///|
 /// Delete a shape from a slide. Returns "OK" or "ERROR:<message>".
+#export_name("delete_shape")
 pub fn delete_shape(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     arr.remove(local_idx) |> ignore
     g_modified.val[slide_idx] = true
     "OK"
@@ -382,6 +388,7 @@ pub fn delete_shape(slide_idx : Int32, shape_idx : Int32) -> String {
 ///|
 /// Add a preset shape (`"rect"`, `"ellipse"`, …) at an EMU position; fill -1 = none.
 /// Returns "OK:<shape_index>" or "ERROR:<message>".
+#export_name("add_shape")
 pub fn add_shape(
   slide_idx : Int32,
   geom_type : String,
@@ -413,9 +420,9 @@ pub fn add_shape(
   }
   let geom = match geom_type {
     "ellipse" => @ooxml.ShapeGeom::Ellipse
-    "roundRect" => @ooxml.ShapeGeom::RoundRect(@ooxml.round_rect_default_adj)
-    "line" => @ooxml.ShapeGeom::Line
-    _ => @ooxml.ShapeGeom::Rect
+    "roundRect" => RoundRect(@ooxml.round_rect_default_adj)
+    "line" => Line
+    _ => Rect
   }
   let kind = @ooxml.ShapeKind::AutoShape(geom)
   let fill = if fill_r >= 0 && fill_g >= 0 && fill_b >= 0 {
@@ -444,6 +451,7 @@ pub fn add_shape(
 ///|
 /// Add a picture whose image the slide's .rels already references as `rid`.
 /// Returns "OK:<shape_index>" or "ERROR:<message>".
+#export_name("add_picture_shape")
 pub fn add_picture_shape(
   slide_idx : Int32,
   rid : String,
@@ -502,18 +510,19 @@ pub fn add_picture_shape(
 
 ///|
 /// Point a picture at another image rId. Returns "OK" or "ERROR:<message>".
+#export_name("replace_picture_rid")
 pub fn replace_picture_rid(
   slide_idx : Int32,
   shape_idx : Int32,
   new_rid : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     match shape.kind {
       Picture(_) => {
         arr[local_idx] = {
           ..shape,
-          kind: @ooxml.ShapeKind::Picture(new_rid),
+          kind: Picture(new_rid),
           blip_fill: { ..shape.blip_fill, rid: new_rid, },
         }
         g_modified.val[slide_idx] = true
@@ -526,6 +535,7 @@ pub fn replace_picture_rid(
 
 ///|
 /// Add a one-run paragraph to a shape. Returns "OK:<paraIndex>" or "ERROR:<message>".
+#export_name("add_shape_text")
 pub fn add_shape_text(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -535,7 +545,7 @@ pub fn add_shape_text(
   color_g : Int32,
   color_b : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let color : @ooxml.Color = if color_r >= 0 && color_g >= 0 && color_b >= 0 {
       { r: color_r, g: color_g, b: color_b, alpha: 255, }
@@ -553,13 +563,14 @@ pub fn add_shape_text(
 
 ///|
 /// Duplicate a shape, offset by (dx_emu, dy_emu). Returns "OK:<shape_index>" or "ERROR:<message>".
+#export_name("duplicate_shape")
 pub fn duplicate_shape(
   slide_idx : Int32,
   shape_idx : Int32,
   dx_emu : Int32,
   dy_emu : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let src = arr[local_idx]
     let dup = {
       ..src,
@@ -588,13 +599,14 @@ pub fn duplicate_shape(
 ///|
 /// Set a linear gradient: `angle` in 60000ths of a degree, `stops_data` `"pos,r,g,b;..."`
 /// (pos 0-100000). Returns the re-rendered SVG or "ERROR:<message>".
+#export_name("update_shape_gradient_fill")
 pub fn update_shape_gradient_fill(
   slide_idx : Int32,
   shape_idx : Int32,
   angle : Int32,
   stops_data : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let stops = parse_gradient_stops(stops_data)
     if stops.is_empty() {
       return "ERROR:invalid gradient stops"
@@ -625,6 +637,7 @@ pub fn update_shape_gradient_fill(
 ///|
 /// Update a shape's stroke color, width, and dash. Returns re-rendered SVG.
 /// r/g/b: -1 = remove stroke. width_emu: 0 = default. dash: "" = solid.
+#export_name("update_shape_stroke")
 pub fn update_shape_stroke(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -634,7 +647,7 @@ pub fn update_shape_stroke(
   width_emu : Int32,
   dash : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let stroke_color = if r >= 0 && g >= 0 && b >= 0 {
       ({ r, g, b, alpha: 255, } : @ooxml.Color)
     } else {
@@ -654,13 +667,14 @@ pub fn update_shape_stroke(
 
 ///|
 /// Add a one-run paragraph. Returns "OK:<paraIndex>" or "ERROR:<message>".
+#export_name("add_paragraph")
 pub fn add_paragraph(
   slide_idx : Int32,
   shape_idx : Int32,
   text : String,
   align : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     let run = make_default_run(text)
     let para = make_default_paragraph(run, align~)
@@ -673,12 +687,13 @@ pub fn add_paragraph(
 
 ///|
 /// Delete a paragraph from a shape. Returns "OK" or "ERROR:<message>".
+#export_name("delete_paragraph")
 pub fn delete_paragraph(
   slide_idx : Int32,
   shape_idx : Int32,
   para_idx : Int32,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     if para_idx < 0 || para_idx >= shape.paragraphs.length() {
       return "ERROR:paragraph index out of range"
@@ -691,13 +706,14 @@ pub fn delete_paragraph(
 
 ///|
 /// Add a new text run to a paragraph. Returns "OK:<runIndex>" or "ERROR:<message>".
+#export_name("add_run")
 pub fn add_run(
   slide_idx : Int32,
   shape_idx : Int32,
   para_idx : Int32,
   text : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     if para_idx < 0 || para_idx >= shape.paragraphs.length() {
       return "ERROR:paragraph index out of range"
@@ -713,13 +729,14 @@ pub fn add_run(
 
 ///|
 /// Delete a text run from a paragraph. Returns "OK" or "ERROR:<message>".
+#export_name("delete_run")
 pub fn delete_run(
   slide_idx : Int32,
   shape_idx : Int32,
   para_idx : Int32,
   run_idx : Int32,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, _run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, _run) => {
     para.runs.remove(run_idx) |> ignore
     g_modified.val[slide_idx] = true
     "OK"
@@ -728,6 +745,7 @@ pub fn delete_run(
 
 ///|
 /// Set bold / italic (1 = on, 0 = off, -1 = unchanged). Returns the shape SVG or "ERROR:...".
+#export_name("update_text_run_style")
 pub fn update_text_run_style(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -736,7 +754,7 @@ pub fn update_text_run_style(
   bold : Int32,
   italic : Int32,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     para.runs[run_idx] = {
       ..run,
       bold: if bold >= 0 {
@@ -763,6 +781,7 @@ pub fn update_text_run_style(
 ///|
 /// Update a text run's font size (hundredths of a point, e.g. 1800 = 18pt). 0 = inherit.
 /// Returns re-rendered shape SVG or "ERROR:<message>".
+#export_name("update_text_run_font_size")
 pub fn update_text_run_font_size(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -770,7 +789,7 @@ pub fn update_text_run_font_size(
   run_idx : Int32,
   font_size : Int32,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     para.runs[run_idx] = { ..run, font_size, }
     g_modified.val[slide_idx] = true
     render_shape_svg(slide_idx, shape_idx)
@@ -780,6 +799,7 @@ pub fn update_text_run_font_size(
 ///|
 /// Update a text run's color (RGB 0-255). Pass r = -1 to clear (inherit).
 /// Returns re-rendered shape SVG or "ERROR:<message>".
+#export_name("update_text_run_color")
 pub fn update_text_run_color(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -789,7 +809,7 @@ pub fn update_text_run_color(
   g_ : Int32,
   b : Int32,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     let color : @ooxml.Color = if r >= 0 && g_ >= 0 && b >= 0 {
       { r, g: g_, b, alpha: 255, }
     } else {
@@ -804,6 +824,7 @@ pub fn update_text_run_color(
 ///|
 /// Update a text run's font family. Empty string = no change.
 /// Returns re-rendered shape SVG or "ERROR:<message>".
+#export_name("update_text_run_font")
 pub fn update_text_run_font(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -813,7 +834,7 @@ pub fn update_text_run_font(
   ea_font : String,
   cs_font : String,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     para.runs[run_idx] = {
       ..run,
       font_face: if font_face != "" {
@@ -839,13 +860,14 @@ pub fn update_text_run_font(
 
 ///|
 /// Set alignment: "l", "ctr", "r", "just", or "" (inherit). Returns the shape SVG or "ERROR:...".
+#export_name("update_paragraph_align")
 pub fn update_paragraph_align(
   slide_idx : Int32,
   shape_idx : Int32,
   para_idx : Int32,
   align : String,
 ) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let shape = arr[local_idx]
     if para_idx < 0 || para_idx >= shape.paragraphs.length() {
       return "ERROR:paragraph index out of range"
@@ -860,6 +882,7 @@ pub fn update_paragraph_align(
 /// Set underline ("sng"/"dbl") and strike ("sngStrike"/"dblStrike") — "" unchanged, "none"
 /// removes — and baseline (30000 super, -25000 sub, 0 normal, -1 unchanged).
 /// Returns the shape SVG or "ERROR:...".
+#export_name("update_text_run_decoration")
 pub fn update_text_run_decoration(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -869,7 +892,7 @@ pub fn update_text_run_decoration(
   strike : String,
   baseline : Int32,
 ) -> String {
-  with_run(slide_idx, shape_idx, para_idx, run_idx, fn(_shape, para, run) {
+  with_run(slide_idx, shape_idx, para_idx, run_idx, (_shape, para, run) => {
     let new_underline = match underline {
       "" => run.underline
       "none" => ""
@@ -899,6 +922,7 @@ pub fn update_text_run_decoration(
 /// Restore a slide from OOXML captured by `get_slide_ooxml` (Undo/Redo). Runs the full
 /// `resolve_slide_data` pipeline, which is idempotent on serialized slides.
 /// Returns "OK" or "ERROR:<message>".
+#export_name("restore_slide_ooxml")
 pub fn restore_slide_ooxml(slide_idx : Int32, xml : String) -> String {
   let n = g_slide_count.val
   if n == 0 {
@@ -944,8 +968,9 @@ fn sibling_composite_idx(shape_idx : Int32, local_idx : Int32) -> Int32 {
 
 ///|
 /// Move a shape to the front. Returns "OK:<new_composite_idx>" or "ERROR:<message>".
+#export_name("bring_to_front")
 pub fn bring_to_front(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let sh = arr[local_idx]
     arr.remove(local_idx) |> ignore
     arr.push(sh)
@@ -956,8 +981,9 @@ pub fn bring_to_front(slide_idx : Int32, shape_idx : Int32) -> String {
 
 ///|
 /// Move a shape to the back. Returns "OK:<new_composite_idx>" or "ERROR:<message>".
+#export_name("send_to_back")
 pub fn send_to_back(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let sh = arr[local_idx]
     arr.remove(local_idx) |> ignore
     arr.insert(0, sh)
@@ -968,8 +994,9 @@ pub fn send_to_back(slide_idx : Int32, shape_idx : Int32) -> String {
 
 ///|
 /// Move a shape one step forward (no-op at the front). Returns "OK:<new_composite_idx>".
+#export_name("bring_forward")
 pub fn bring_forward(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let new_local = if local_idx < arr.length() - 1 {
       let sh = arr[local_idx]
       arr[local_idx] = arr[local_idx + 1]
@@ -985,8 +1012,9 @@ pub fn bring_forward(slide_idx : Int32, shape_idx : Int32) -> String {
 
 ///|
 /// Move a shape one step backward (no-op at the back). Returns "OK:<new_composite_idx>".
+#export_name("send_backward")
 pub fn send_backward(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     let new_local = if local_idx > 0 {
       let sh = arr[local_idx]
       arr[local_idx] = arr[local_idx - 1]
@@ -1003,10 +1031,11 @@ pub fn send_backward(slide_idx : Int32, shape_idx : Int32) -> String {
 ///|
 /// Serialize a single shape to its OOXML fragment (for copy). Returns the XML, or
 /// "ERROR:<message>" (e.g. charts, whose chart part a paste cannot carry over).
+#export_name("get_shape_ooxml")
 pub fn get_shape_ooxml(slide_idx : Int32, shape_idx : Int32) -> String {
-  with_shape(slide_idx, shape_idx, fn(arr, local_idx) {
+  with_shape(slide_idx, shape_idx, (arr, local_idx) => {
     // A paste cannot carry a chart's chart part and embedded workbook.
-    if arr[local_idx].kind is @ooxml.ShapeKind::ChartShape(_) {
+    if arr[local_idx].kind is ChartShape(_) {
       return "ERROR:charts are not copyable"
     }
     let xml = @serializer.serialize_shape(arr[local_idx])
@@ -1021,6 +1050,7 @@ pub fn get_shape_ooxml(slide_idx : Int32, shape_idx : Int32) -> String {
 ///|
 /// Append a shape OOXML fragment, offset by (dx, dy) EMU, for paste; its rIds must
 /// already point at this slide's rels. Returns "OK:<shape_index>" or "ERROR:<message>".
+#export_name("add_shape_from_ooxml")
 pub fn add_shape_from_ooxml(
   slide_idx : Int32,
   shape_xml : String,

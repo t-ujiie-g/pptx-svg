@@ -44,7 +44,7 @@ fn with_unique_nv_ids(
   used : Array[Int32],
   next : Ref[Int32],
 ) -> Array[@ooxml.Shape] {
-  shapes.map(fn(shape) {
+  shapes.map(shape => {
     // A preserved frame (chart, SmartArt, OLE) is written with its own id.
     let keep = !shape.ole_xml.is_empty() ||
       (shape.nv_id > 0 && !used.contains(shape.nv_id))
@@ -56,7 +56,7 @@ fn with_unique_nv_ids(
     }
     used.push(nv_id)
     let kind = match shape.kind {
-      @ooxml.ShapeKind::GroupShape(grp) if shape.ole_xml.is_empty() =>
+      GroupShape(grp) if shape.ole_xml.is_empty() =>
         @ooxml.ShapeKind::GroupShape({
           ..grp,
           children: with_unique_nv_ids(grp.children, used, next),
@@ -682,14 +682,14 @@ fn serialize_transform(t : @ooxml.ShapeTransform) -> String {
 ///|
 fn serialize_prst_geom(geom : @ooxml.ShapeGeom) -> String {
   match geom {
-    @ooxml.ShapeGeom::Custom(data) => serialize_custom_geom(data)
+    Custom(data) => serialize_custom_geom(data)
     _ => {
       let prst = geom.to_prst()
       let avs = match geom {
-        @ooxml.ShapeGeom::Connector(_, a) => a
-        @ooxml.ShapeGeom::Other(_, a) => a
+        Connector(_, a) => a
+        Other(_, a) => a
         // Only serialize roundRect adj when it differs from the OOXML default.
-        @ooxml.ShapeGeom::RoundRect(adj) =>
+        RoundRect(adj) =>
           if adj != @ooxml.round_rect_default_adj {
             [adj]
           } else {
@@ -861,9 +861,7 @@ fn serialize_path_segment(
   let mut h = path_h
   let mut attrs = ""
   let mut body = ""
-  let pt = fn(x : String, y : String) {
-    "<a:pt x=\"" + x + "\" y=\"" + y + "\"/>"
-  }
+  let pt = (x : String, y : String) => "<a:pt x=\"" + x + "\" y=\"" + y + "\"/>"
   let tokens = @xml.split_by_space(seg)
   let mut i = 0
   while i < tokens.length() {
@@ -1455,11 +1453,11 @@ fn serialize_group(shape : @ooxml.Shape, grp : @ooxml.GroupShapeData) -> String 
 ///|
 fn serialize_shape_inner(shape : @ooxml.Shape) -> String {
   match shape.kind {
-    @ooxml.ShapeKind::AutoShape(geom) => {
+    AutoShape(geom) => {
       // Connectors with connection refs serialize as p:cxnSp
       let is_cxn = match geom {
-        @ooxml.ShapeGeom::Connector(_, _) => true
-        @ooxml.ShapeGeom::Line => true
+        Connector(_, _) => true
+        Line => true
         _ => false
       }
       if is_cxn && (shape.st_cxn_id >= 0 || shape.end_cxn_id >= 0) {
@@ -1468,9 +1466,9 @@ fn serialize_shape_inner(shape : @ooxml.Shape) -> String {
         serialize_autoshape(shape, geom)
       }
     }
-    @ooxml.ShapeKind::Picture(rid) => serialize_picture(shape, rid)
-    @ooxml.ShapeKind::TableShape(table) => serialize_table(shape, table)
-    @ooxml.ShapeKind::GroupShape(grp) => serialize_group(shape, grp)
+    Picture(rid) => serialize_picture(shape, rid)
+    TableShape(table) => serialize_table(shape, table)
+    GroupShape(grp) => serialize_group(shape, grp)
     // Charts, SmartArt and OLE are written from ole_xml by serialize_shape.
     _ => ""
   }
@@ -1502,7 +1500,7 @@ fn graphic_frame_with_transform(
   t : @ooxml.ShapeTransform,
 ) -> String {
   for node in @xml.parse_xml(frame_xml) {
-    if node is @xml.XmlNode::Element(tag, attrs, children) {
+    if node is Element(tag, attrs, children) {
       let mut out = "<" + tag
       for kv in attrs {
         out = out + " " + kv.name + "=\"" + xml_escape(kv.value) + "\""

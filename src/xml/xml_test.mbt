@@ -179,7 +179,7 @@ test "parse_xml mixed content" {
   assert_eq(@xml.get_tag(children[0]), "b")
   assert_eq(@xml.get_text_content(children[0]), "bold")
   match children[1] {
-    @xml.XmlNode::Text(t) => assert_eq(t, " text")
+    Text(t) => assert_eq(t, " text")
     _ => assert_true(false)
   }
 }
