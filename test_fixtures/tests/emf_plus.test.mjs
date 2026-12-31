@@ -57,6 +57,23 @@ test('EMF+ converter', async () => {
     linear.includes('stop-color="#0000ff" stop-opacity="0.502"'), linear);
   assert('a transparent color draws nothing', svgOf([0x400a, SOLID, [0x00ff0000, 1, f(0), f(0), f(9), f(9)]]) === '');
 
+  const FILL = [0x400a, 0, [1, 1, f(0), f(0), f(40), f(20)]];
+  const brush = (...words) => object(OBJECT.BRUSH, 1, [VERSION, ...words]);
+  const hatch = svgOf(brush(1, 0, RED, 0xff0000ff), FILL);
+  assert('a hatch brush has lines on its background', hatch.includes('<pattern') && hatch.includes('#ff0000') && hatch.includes('#0000ff'), hatch);
+  const preset = svgOf(brush(4, 4, 0, f(0), f(0), f(20), f(20), RED, RED, 0, 0, 3, f(0), f(0.25), f(1), 0xff000001, 0xff000002, 0xff000003), FILL);
+  assert('preset colors keep their positions', /offset="0" stop-color="#000001".*offset="0.25" stop-color="#000002".*offset="1" stop-color="#000003"/.test(preset), preset);
+  const blend = svgOf(brush(4, 8, 0, f(0), f(0), f(20), f(20), 0xff000000, 0xff0000ff, 0, 0, 2, f(0), f(1), f(0), f(0.2)), FILL);
+  assert('blend factors mix the two colors', blend.includes('stop-color="#000033"'), blend);
+  const radial = svgOf(brush(3, 0, 0, 0xff0000ff, f(20), f(10), 1, RED, 4, f(0), f(0), f(40), f(0), f(40), f(20), f(0), f(20)), FILL);
+  assert('a path gradient runs from its center color to its edge color', /<radialGradient.*offset="0" stop-color="#0000ff".*offset="1" stop-color="#ff0000"/.test(radial), radial);
+  const PIXEL_IMAGE = [VERSION, 1, 1, 1, 4, 0x0026200a, 0, RED];
+  const texture = svgOf(brush(2, 0, 0, ...PIXEL_IMAGE), FILL);
+  assert('a texture brush repeats its image', texture.includes('<pattern') && texture.includes('data:image/png'), texture);
+  const arrowCap = [VERSION, 1, f(3), f(4), f(0), 1, 0, 0, 0, f(10), f(2)];
+  const arrow = svgOf(object(OBJECT.PEN, 0, pen(4, [[0x1000, [arrowCap.length * 4, ...arrowCap]]])), LINE);
+  assert('a custom arrow cap is a marker', arrow.includes('marker-end="url(#m'), arrow);
+
   section('EMF+ converter — clipping');
   const clipRect = (mode, x) => [0x4032, mode << 8, [f(x), f(0), f(20), f(20)]];
   assert('rectangles intersect to one', svgOf(clipRect(0, 0), clipRect(1, 10), RED_RECT).includes('<path d="M10 0H20V20H10Z"/></clipPath>'));
@@ -76,6 +93,35 @@ test('EMF+ converter', async () => {
   const png = Buffer.from(image.match(/base64,([^"]*)/)[1], 'base64');
   const idat = png.subarray(41, 41 + png.readUInt32BE(33));
   assert('the PNG holds the RGBA pixels', inflateSync(idat).equals(Buffer.from([0, 255, 0, 0, 255, 0, 255, 0, 128])));
+  const pixelsOf = (format, stride, height, ...data) => {
+    const svg = svgOf(object(OBJECT.IMAGE, 5, [VERSION, 1, 2, height, stride >>> 0, format, 0, ...data]), DRAW_IMAGE);
+    const file = Buffer.from(svg.match(/base64,([^"]*)/)?.[1] ?? '', 'base64');
+    if (file.length === 0) return '';
+    const raw = inflateSync(file.subarray(41, 41 + file.readUInt32BE(33)));
+    return Array.from({ length: height }, (_, y) => raw.toString('hex', y * 9 + 1, y * 9 + 9)).join(' ');
+  };
+  const pixelCases = [
+    ['1-bit indexed', 0x00030101, 4, [0, 2, 0xff000001, 0xff000002, bytes(0x40)], '000001ff000002ff'],
+    ['4-bit indexed', 0x00030402, 4, [0, 2, 0xff000001, 0xff000002, bytes(0x10)], '000002ff000001ff'],
+    ['8-bit indexed', 0x00030803, 4, [0, 2, 0xff000001, 0xff000002, bytes(1, 0)], '000002ff000001ff'],
+    ['RGB555', 0x00021005, 4, [0x001f7c00], 'ff0000ff0000ffff'],
+    ['RGB565', 0x00021006, 4, [0x07e0f800], 'ff0000ff00ff00ff'],
+    ['ARGB1555', 0x00061007, 4, [0x7c00fc00], 'ff0000ffff000000'],
+    ['RGB24', 0x00021808, 8, [bytes(3, 2, 1, 6), bytes(5, 4)], '010203ff040506ff'],
+    ['RGB32', 0x00022009, 8, [0x00010203, 0x00040506], '010203ff040506ff'],
+    ['premultiplied ARGB', 0x000e200b, 8, [0x80800040, 0], 'ff00808000000000'],
+  ];
+  for (const [name, format, stride, data, expected] of pixelCases) {
+    const actual = pixelsOf(format, stride, 1, ...data);
+    assert(`${name} pixels`, actual === expected, actual);
+  }
+  const bottomUp = pixelsOf(0x00022009, -8, 2, 1, 1, 2, 2);
+  assert('a negative stride stores the last row first', bottomUp === '000002ff000002ff 000001ff000001ff', bottomUp);
+  assert('too few pixels draw nothing', pixelsOf(0x00022009, 8, 2, 1, 1) === '');
+  const jpeg = [bytes(0xff, 0xd8, 0xff, 0xe0), bytes(0, 4, 0, 0), bytes(0xff, 0xc0, 0, 11), bytes(8, 0, 1, 0), bytes(2, 0, 0, 0)];
+  const jpegImage = svgOf(object(OBJECT.IMAGE, 5, [VERSION, 1, 0, 0, 0, 0, 1, ...jpeg]), DRAW_IMAGE);
+  assert('a JPEG without a stated size uses the one in its data',
+    jpegImage.includes('data:image/jpeg') && jpegImage.includes('matrix(10 0 0 10 10 10)'), jpegImage);
   const split = svgOf(
     [0x4008, 0x8000 | OBJECT.IMAGE << 8 | 5, [bitmap.length * 4, ...bitmap.slice(0, 4)]],
     [0x4008, 0x8000 | OBJECT.IMAGE << 8 | 5, [bitmap.length * 4, ...bitmap.slice(4)]], DRAW_IMAGE);
@@ -125,7 +171,7 @@ function object(type, id, words) {
 /** A red pen `width` wide; `options` are [PenData flag, value] pairs in the order of the flags. */
 function pen(width, options = []) {
   const flags = options.reduce((all, [flag]) => all | flag, 0);
-  return [VERSION, 0, flags, 0, f(width), ...options.map(([, value]) => value), VERSION, 0, RED];
+  return [VERSION, 0, flags, 0, f(width), ...options.flatMap(([, value]) => value), VERSION, 0, RED];
 }
 
 /** An EMF of 100×50 pixels with one comment of EMF+ records ([type, flags, words]), then GDI records. */

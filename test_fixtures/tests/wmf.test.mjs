@@ -42,8 +42,70 @@ test('WMF converter', async () => {
   assert('SVG contains <path (polygon)', placeableResult.includes('<path '));
   assert('SVG contains fill color', placeableResult.includes('#ff0000'));
   assert('viewBox uses placeable bbox', placeableResult.includes('viewBox="0 0 200 100"'));
+
+  section('WMF converter — records');
+  const svgOf = (...records) => wmfToSvg(wmf(records));
+  const PEN = [0x02fa, 0, 3, 0, 0x00ff, 0];
+  const BRUSH = [0x02fc, 0, 0xff00, 0, 0];
+  const select = (i) => [0x012d, i];
+  const STYLE = 'fill="#00ff00" stroke="#ff0000" stroke-width="3"';
+  const styled = (...records) => svgOf(PEN, BRUSH, select(0), select(1), ...records);
+  const has = (name, svg, part) => assert(name, svg.includes(part), svg);
+  has('MoveTo and LineTo', styled([0x0214, 5, 1], [0x0213, 7, 9]), '<line x1="1" y1="5" x2="9" y2="7" stroke="#ff0000" stroke-width="3" />');
+  has('RoundRect halves its corner size', styled([0x061c, 8, 6, 40, 30, 20, 10]), `<rect x="10" y="20" width="20" height="20" rx="3" ry="4" ${STYLE} />`);
+  has('Ellipse', styled([0x0418, 40, 30, 20, 10]), `<ellipse cx="20" cy="30" rx="10" ry="10" ${STYLE} />`);
+  has('Polygon closes and fills evenodd', styled([0x0324, 3, 0, 0, 9, 0, 9, 9]),
+    '<path d="M0 0 L9 0 L9 9 Z" fill="#00ff00" fill-rule="evenodd" stroke="#ff0000" stroke-width="3" />');
+  has('winding fill has no fill rule', styled([0x0106, 2], [0x0324, 3, 0, 0, 9, 0, 9, 9]), `Z" ${STYLE} />`);
+  has('Polyline stays open', styled([0x0325, 2, 0, 0, 9, 0]), '<path d="M0 0 L9 0" fill="none" stroke="#ff0000"');
+  has('PolyPolygon', styled([0x0538, 2, 2, 2, 0, 0, 1, 0, 5, 5, 6, 5]), 'd="M0 0 L1 0 Z M5 5 L6 5 Z"');
+  const ARC = [0, 10, 10, 20, 20, 20, 0, 0]; // from (20,10) to (10,0)
+  has('Arc is not filled', styled([0x0817, ...ARC]), '<path d="M20.0 10.0 A10 10 0 1 1 10.0 0.0" fill="none"');
+  has('Pie goes through the center', styled([0x081a, ...ARC]), `<path d="M10 10 L20.0 10.0 A10 10 0 1 1 10.0 0.0 Z" ${STYLE}`);
+  has('Chord closes directly', styled([0x0830, ...ARC]), `<path d="M20.0 10.0 A10 10 0 1 1 10.0 0.0 Z" ${STYLE}`);
+  has('null pen and hollow brush draw nothing', svgOf([0x02fa, 5, 1, 0, 0, 0], [0x02fc, 1, 0, 0, 0], select(0), select(1), [0x041b, 4, 3, 2, 1]),
+    'fill="none" stroke="none"');
+  has('RestoreDC brings the brush back', styled([0x001e], [0x02fc, 0, 0, 0, 0], select(2), [0x0127, 0xffff], [0x041b, 4, 3, 2, 1]), STYLE);
+  has('a deleted object\'s index is reused', styled([0x01f0, 1], [0x02fc, 0, 0x0201, 3, 0], select(1), [0x041b, 4, 3, 2, 1]), 'fill="#010203"');
+
+  section('WMF converter — text and bitmaps');
+  const FONT = [0x02fb, 0xfff4, 0, 0, 0, 700, 1, 0, 0, 0, ...ascii('Ari&\0')];
+  const TEXT = 'x="7" y="9" font-family="Ari&amp;" font-size="12" font-weight="bold" font-style="italic" fill="#0000ff">a&lt;b</text>';
+  const BLUE = [0x0209, 0, 0xff];
+  has('TextOut', svgOf(FONT, select(0), BLUE, [0x0521, 3, ...ascii('a<b'), 9, 7]), TEXT);
+  has('ExtTextOut', svgOf(FONT, select(0), BLUE, [0x0a32, 9, 7, 3, 0, ...ascii('a<b')]), TEXT);
+  has('ExtTextOut skips its rectangle', svgOf(FONT, select(0), BLUE, [0x0a32, 9, 7, 3, 4, 1, 1, 1, 1, ...ascii('a<b')]), TEXT);
+  const DIB = [40, 0, 1, 0, 1, 0, 1, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x3412, 0x56];
+  const DEST = [1, 1, 0, 0, 20, 30, 6, 5];
+  for (const [name, record] of [['StretchDIB', [0x0f43, 0, 0, 0, ...DEST, ...DIB]], ['DIBStretchBlt', [0x0b41, 0, 0, ...DEST, ...DIB]]]) {
+    const svg = svgOf(record);
+    has(`${name} places the bitmap`, svg, '<image x="5" y="6" width="30" height="20" href="data:image/bmp;base64,');
+    const bmp = Buffer.from(svg.match(/base64,([^"]*)/)[1], 'base64');
+    assert(`${name} writes a BMP whose pixels start after the headers`,
+      bmp.toString('latin1', 0, 2) === 'BM' && bmp.readUInt32LE(2) === bmp.length && bmp.readUInt32LE(10) === 54 && bmp.readUInt16LE(54) === 0x3412);
+  }
+
+  section('WMF converter — damaged records');
+  const RECT = [0x041b, 4, 3, 2, 1];
+  has('a polygon draws only the points it holds', styled([0x0324, 999, 0, 0, 9, 0]), 'd="M0 0 L9 0 Z"');
+  assert('a polypolygon that claims too many points is skipped', !styled([0x0538, 2, 0xffff, 2, 0, 0], RECT).includes('<path'));
+  assert('a bitmap header larger than its record is skipped', !svgOf([0x0f43, 0, 0, 0, ...DEST, 999, 0, ...DIB.slice(2)], RECT).includes('<image'));
   finishAssertions();
 });
+
+/** One-byte characters packed into words. */
+function ascii(text) {
+  const words = [];
+  for (let i = 0; i < text.length; i += 2) words.push(text.charCodeAt(i) | ((text.charCodeAt(i + 1) || 0) << 8));
+  return words;
+}
+
+/** A standard WMF of records given as [function, ...parameter words]. */
+function wmf(records) {
+  const words = [1, 9, 0x300, 0, 0, 8, 0, 0, 0];
+  for (const [func, ...params] of [...records, [0]]) words.push(params.length + 3, 0, func, ...params);
+  return new Uint8Array(new Uint16Array(words).buffer);
+}
 
 function buildTestWmfWithRect() {
   // METAHEADER(18) + SetWindowOrg(10) + SetWindowExt(10) +

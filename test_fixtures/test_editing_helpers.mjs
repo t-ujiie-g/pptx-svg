@@ -4,6 +4,7 @@ import {
   EMU_PER_PT, EMU_PER_PX_96DPI,
   pxToEmu, emuToPx, ptToHundredths, hundredthsToPt,
   degreesToOoxml, ooxmlToDegrees,
+  findShapeElement, getShapeTransform, getAllShapes, getSlideScale,
 } from '../dist/editing-helpers.js';
 
 let passed = 0;
@@ -55,6 +56,18 @@ assert('degreesToOoxml(45) = 2700000', degreesToOoxml(45) === 2700000);
 assert('ooxmlToDegrees(5400000) = 90', ooxmlToDegrees(5400000) === 90);
 assert('ooxmlToDegrees(0) = 0', ooxmlToDegrees(0) === 0);
 assert('ooxmlToDegrees(21600000) = 360', ooxmlToDegrees(21600000) === 360);
+
+console.log('\n── SVG lookup ──');
+const element = (attrs) => ({ getAttribute: (name) => attrs[name] ?? null });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+assert('getShapeTransform reads EMU, missing values are 0', same(
+  getShapeTransform(element({ 'data-ooxml-x': '-5', 'data-ooxml-y': '6', 'data-ooxml-cx': '70', 'data-ooxml-rot': '5400000' })),
+  { x: -5, y: 6, cx: 70, cy: 0, rot: 5400000 }));
+assert('getSlideScale reads the root', getSlideScale(element({ 'data-ooxml-scale': '12700' })) === 12700);
+assert('getSlideScale defaults to 96 DPI', getSlideScale(element({})) === EMU_PER_PX_96DPI);
+const svgStub = { querySelector: (q) => q, querySelectorAll: (q) => [q] };
+assert('findShapeElement selects by index', findShapeElement(svgStub, 1002) === 'g[data-ooxml-shape-idx="1002"]');
+assert('getAllShapes selects every shape', same(getAllShapes(svgStub), ['g[data-ooxml-shape-idx]']));
 
 console.log(`\nTotal: ${passed + failed}  Passed: ${passed}  Failed: ${failed}`);
 if (failed > 0) {
