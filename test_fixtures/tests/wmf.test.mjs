@@ -68,6 +68,10 @@ test('WMF converter', async () => {
   has('RestoreDC brings the brush back', styled([0x001e], [0x02fc, 0, 0, 0, 0], select(2), [0x0127, 0xffff], [0x041b, 4, 3, 2, 1]), STYLE);
   has('a deleted object\'s index is reused', styled([0x01f0, 1], [0x02fc, 0, 0x0201, 3, 0], select(1), [0x041b, 4, 3, 2, 1]), 'fill="#010203"');
 
+  for (const [name, func] of [['palette', 0x00f7], ['pattern brush', 0x01f9], ['DIB pattern brush', 0x0142], ['region', 0x06ff]]) {
+    has(`a ${name} takes up an object index`, svgOf([func, 0, 0, 0, 0], BRUSH, [0x02fc, 0, 0xff, 0, 0], select(1), select(0), [0x041b, 4, 3, 2, 1]), 'fill="#00ff00"');
+  }
+
   section('WMF converter — text and bitmaps');
   const FONT = [0x02fb, 0xfff4, 0, 0, 0, 700, 1, 0, 0, 0, ...ascii('Ari&\0')];
   const TEXT = 'x="7" y="9" font-family="Ari&amp;" font-size="12" font-weight="bold" font-style="italic" fill="#0000ff">a&lt;b</text>';
@@ -75,6 +79,8 @@ test('WMF converter', async () => {
   has('TextOut', svgOf(FONT, select(0), BLUE, [0x0521, 3, ...ascii('a<b'), 9, 7]), TEXT);
   has('ExtTextOut', svgOf(FONT, select(0), BLUE, [0x0a32, 9, 7, 3, 0, ...ascii('a<b')]), TEXT);
   has('ExtTextOut skips its rectangle', svgOf(FONT, select(0), BLUE, [0x0a32, 9, 7, 3, 4, 1, 1, 1, 1, ...ascii('a<b')]), TEXT);
+  const control = svgOf([0x02fb, 0xfff4, 0, 0, 0, 400, 0, 0, 0, 0, ...ascii('A\u0002\0')], select(0), [0x0521, 4, ...ascii('a\u0001b\t'), 9, 7]);
+  assert('control characters, which XML forbids, become spaces', control.includes('font-family="A "') && control.includes('>a b </text>'), control);
   const DIB = [40, 0, 1, 0, 1, 0, 1, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x3412, 0x56];
   const DEST = [1, 1, 0, 0, 20, 30, 6, 5];
   for (const [name, record] of [['StretchDIB', [0x0f43, 0, 0, 0, ...DEST, ...DIB]], ['DIBStretchBlt', [0x0b41, 0, 0, ...DEST, ...DIB]]]) {

@@ -1,6 +1,6 @@
 /** WMF (standard or placeable) → SVG for the records PowerPoint uses: paths, pens/brushes, text, bitmaps. */
 
-import { escapeXml } from './emf-svg.js';
+import { cleanText, escapeXml } from './emf-svg.js';
 import { bytesToBase64 } from './utils.js';
 
 const META_EOF                  = 0x0000;
@@ -22,6 +22,10 @@ const META_CHORD                = 0x0830;
 const META_CREATEPENINDIRECT    = 0x02FA;
 const META_CREATEBRUSHINDIRECT  = 0x02FC;
 const META_CREATEFONTINDIRECT   = 0x02FB;
+const META_CREATEPALETTE       = 0x00F7;
+const META_CREATEPATTERNBRUSH  = 0x01F9;
+const META_DIBCREATEPATTERNBRUSH = 0x0142;
+const META_CREATEREGION        = 0x06FF;
 const META_SELECTOBJECT         = 0x012D;
 const META_DELETEOBJECT         = 0x01F0;
 const META_SAVEDC               = 0x001E;
@@ -53,7 +57,10 @@ interface WmfFont {
   faceName: string;
 }
 
-type WmfObject = WmfPen | WmfBrush | WmfFont;
+/** An object that is not drawn with, but takes up an index. */
+type WmfUnsupported = Record<string, never>;
+
+type WmfObject = WmfPen | WmfBrush | WmfFont | WmfUnsupported;
 
 interface WmfState {
   textColor: string;
@@ -141,9 +148,9 @@ function readText(dv: DataView, from: number, to: number): string {
 
 function textElement({ font, textColor }: WmfState, x: number, y: number, text: string): string {
   return `<text x="${x}" y="${y}" ` +
-    `font-family="${escapeXml(font.faceName)}" font-size="${font.height}" ` +
+    `font-family="${escapeXml(cleanText(font.faceName))}" font-size="${font.height}" ` +
     `font-weight="${font.weight >= 700 ? 'bold' : 'normal'}" font-style="${font.italic ? 'italic' : 'normal'}" ` +
-    `fill="${textColor}">${escapeXml(text)}</text>`;
+    `fill="${textColor}">${escapeXml(cleanText(text))}</text>`;
 }
 
 /** An `<image>` for the source size and origin, the destination and the DIB at `at`, or "". */
@@ -479,6 +486,16 @@ function parseWmf(data: Uint8Array): string {
           italic: fontItalic,
           faceName: faceName || 'Arial',
         } as WmfFont);
+        break;
+      }
+
+      case META_CREATEPALETTE:
+      case META_CREATEPATTERNBRUSH:
+      case META_DIBCREATEPATTERNBRUSH:
+      case META_CREATEREGION: {
+        const idx = allocateObject(objects, nextObjIdx, maxObjects);
+        nextObjIdx = idx + 1;
+        objects.set(idx, {});
         break;
       }
 
