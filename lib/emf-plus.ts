@@ -2,7 +2,7 @@
 
 import {
   apply, arcSegments, boxPath, cleanText, corners, escapeXml, matrixAttr, multiply, num, pt,
-  FONT_ASCENT, FONT_DESCENT, HATCH_PATHS, IDENTITY, MAX_CLIP_DEPTH,
+  FONT_ASCENT, HATCH_PATHS, IDENTITY, MAX_CLIP_DEPTH,
   type Box, type Matrix, type Point, type SvgSink,
 } from './emf-svg.js';
 import {

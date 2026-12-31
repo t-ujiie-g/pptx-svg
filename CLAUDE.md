@@ -260,9 +260,10 @@ ChartAxis { ax_id, cross_ax: Int, ax_pos: String, delete, is_val, major_gridline
 | `src/main/moon.pkg` | `pkgtype(kind: "foreign_library")` + `use-js-builtin-string: true` |
 | `lib/index.ts` | Library public API re-exports |
 | `lib/pptx-renderer.ts` | `PptxRenderer` class (core API) |
-| `lib/wasm-compat.ts` | 3-tier Wasm js-string builtins fallback |
+| `lib/wasm-compat.ts` | Wasm instantiation: js-string builtins, or the same functions implemented in JS |
 | `lib/zip.ts` | ZIP extraction and building |
 | `lib/utils.ts` | bytesToBase64, crc32 utilities |
+| `lib/editing-helpers.ts` | Unit conversions and SVG shape lookup for editor UIs (exported) |
 | `lib/font-fallbacks.ts` | Font fallback mappings (customizable via `PptxRendererOptions`) |
 | `lib/emf-converter.ts` | EMF→SVG converter: `EmfPlayer` plays the GDI records in device units (world → window/viewport transforms, clipping, pens/brushes, text, bitmaps), and hands EMF+ records to `EmfPlusPlayer` when the header isn't marked dual; GDI records then only draw after `GetDC` |
 | `lib/emf-plus.ts` | EMF+ player: state (world/page transforms, containers, clip), drawing records, text. Clips are lists of intersected shapes |

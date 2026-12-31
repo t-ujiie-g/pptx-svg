@@ -1,10 +1,6 @@
 // Positions and sizes are in EMU: 1 in = 914400, 1 pt = 12700, 1 cm = 360000.
 
 ///|
-/// 1 pt = 12700 EMU.
-pub let emu_per_pt : Int32 = 12700
-
-///|
 /// Default stroke width: 1 pt in EMU.
 pub let default_stroke_w : Int32 = 12700
 
@@ -586,7 +582,7 @@ pub fn apply_color_modifiers(
           "a:alphaModFix" => alpha_val = alpha_val * val / pct_100
           "a:comp" => {
             let (h, s, l) = rgb_to_hsl(r, g, b)
-            let new_h = (h + 1800) % 3600
+            let new_h = (h + hue_full / 2) % hue_full
             let c2 = hsl_to_rgb(new_h, s, l)
             r = c2.r
             g = c2.g
@@ -612,7 +608,7 @@ pub fn apply_color_modifiers(
           "a:hueMod" => {
             // Hue modulation: val is percentage (100000 = no change)
             let (h, s, l) = rgb_to_hsl(r, g, b)
-            let new_h = h * val / pct_100 % 3600
+            let new_h = h * val / pct_100 % hue_full
             let c2 = hsl_to_rgb(new_h, s, l)
             r = c2.r
             g = c2.g
@@ -624,9 +620,9 @@ pub fn apply_color_modifiers(
             let offset = val / 6000
             let mut new_h = h + offset
             if new_h < 0 {
-              new_h = new_h + 3600
+              new_h = new_h + hue_full
             }
-            new_h = new_h % 3600
+            new_h = new_h % hue_full
             let c2 = hsl_to_rgb(new_h, s, l)
             r = c2.r
             g = c2.g

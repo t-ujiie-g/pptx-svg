@@ -12,8 +12,6 @@ pub fn ffi_cos(Double) -> Double
 
 pub fn ffi_current_date() -> String
 
-pub fn ffi_error(String) -> Unit
-
 pub fn ffi_get_entry_list() -> String
 
 pub fn ffi_get_file(String) -> String
@@ -29,8 +27,6 @@ pub fn ffi_measure_text(String, String, Double) -> Double
 pub fn ffi_sin(Double) -> Double
 
 pub fn ffi_sqrt(Double) -> Double
-
-pub fn ffi_warn(String) -> Unit
 
 // Errors
 

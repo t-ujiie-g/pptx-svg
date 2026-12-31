@@ -62,6 +62,12 @@ let chart_sunburst_inner_pct : Int32 = 40 // inner radius as % of outer for sunb
 let chart_pie_start_angle : Int32 = -9000 // -90° in hundredths (start from top)
 
 ///|
+let full_circle : Int32 = 36000 // 360° in hundredths of a degree
+
+///|
+let trig_scale : Int32 = 1000 // scale of the values from cos1000 / sin1000
+
+///|
 let chart_label_offset_y : Int32 = 12 // vertical offset for bottom axis labels
 
 ///|
@@ -583,15 +589,14 @@ fn render_radar_chart(
   // Pre-compute per-axis angles (hundredths of degrees). First axis points up.
   let angles_h : Array[Int32] = Array::make(nc, 0)
   for i in 0..<nc {
-    angles_h[i] = -9000 + 36000 * i / nc
+    angles_h[i] = chart_pie_start_angle + full_circle * i / nc
   }
   for ti in 1..<=n_ticks {
     let rt = r * ti / n_ticks
     let mut pts = ""
     for i in 0..<nc {
       let ang = angles_h[i]
-      let gx = cx + cos1000(ang) * rt / 1000
-      let gy = cy + sin1000(ang) * rt / 1000
+      let (gx, gy) = polar_point(cx, cy, rt, ang)
       if !pts.is_empty() {
         pts = pts + " "
       }
@@ -606,8 +611,7 @@ fn render_radar_chart(
   }
   for i in 0..<nc {
     let ang = angles_h[i]
-    let ex = cx + cos1000(ang) * r / 1000
-    let ey = cy + sin1000(ang) * r / 1000
+    let (ex, ey) = polar_point(cx, cy, r, ang)
     svg = svg +
       "<line x1=\"" +
       int_to_str(cx) +
@@ -626,8 +630,8 @@ fn render_radar_chart(
     let ang = angles_h[i]
     let cos_v = cos1000(ang)
     let sin_v = sin1000(ang)
-    let lx = cx + cos_v * label_r / 1000
-    let ly = cy + sin_v * label_r / 1000 + 4 // +4 for vertical centering
+    let lx = cx + cos_v * label_r / trig_scale
+    let ly = cy + sin_v * label_r / trig_scale + 4 // +4 for vertical centering
     let anchor = if cos_v > 300 {
       "start"
     } else if cos_v < -300 {
@@ -661,8 +665,7 @@ fn render_radar_chart(
     for i in 0..<n_pts {
       let ang = angles_h[i]
       let rv = mul_div(values[i], r, max_val)
-      let vx = cx + cos1000(ang) * rv / 1000
-      let vy = cy + sin1000(ang) * rv / 1000
+      let (vx, vy) = polar_point(cx, cy, rv, ang)
       if !pts.is_empty() {
         pts = pts + " "
       }
@@ -677,8 +680,7 @@ fn render_radar_chart(
     for i in 0..<n_pts {
       let ang = angles_h[i]
       let rv = mul_div(values[i], r, max_val)
-      let vx = cx + cos1000(ang) * rv / 1000
-      let vy = cy + sin1000(ang) * rv / 1000
+      let (vx, vy) = polar_point(cx, cy, rv, ang)
       svg = svg +
         "<circle cx=\"" +
         int_to_str(vx) +
@@ -799,20 +801,16 @@ fn render_pie_slices(
   let mut svg = ""
   let mut start_angle = chart_pie_start_angle
   for i in 0..<nv {
-    let sweep = mul_div(values[i], 36000, total) // hundredths of degrees
+    let sweep = mul_div(values[i], full_circle, total) // hundredths of degrees
     if sweep > 0 {
       let color = get_dpt_color(data_points, i, colors)
       let end_angle = start_angle + sweep
-      let large_arc = if sweep > 18000 { "1" } else { "0" }
-      let sx = cx + r * cos1000(start_angle) / 1000
-      let sy = cy + r * sin1000(start_angle) / 1000
-      let ex = cx + r * cos1000(end_angle) / 1000
-      let ey = cy + r * sin1000(end_angle) / 1000
+      let large_arc = if sweep > full_circle / 2 { "1" } else { "0" }
+      let (sx, sy) = polar_point(cx, cy, r, start_angle)
+      let (ex, ey) = polar_point(cx, cy, r, end_angle)
       if inner_r > 0 {
-        let isx = cx + inner_r * cos1000(start_angle) / 1000
-        let isy = cy + inner_r * sin1000(start_angle) / 1000
-        let iex = cx + inner_r * cos1000(end_angle) / 1000
-        let iey = cy + inner_r * sin1000(end_angle) / 1000
+        let (isx, isy) = polar_point(cx, cy, inner_r, start_angle)
+        let (iex, iey) = polar_point(cx, cy, inner_r, end_angle)
         svg = svg +
           "<path d=\"M" +
           int_to_str(sx) +
@@ -2300,11 +2298,10 @@ fn render_pie_data_labels(
   let mut svg = ""
   let mut start_angle = chart_pie_start_angle
   for i in 0..<nv {
-    let sweep = mul_div(values[i], 36000, total)
+    let sweep = mul_div(values[i], full_circle, total)
     if sweep > 0 {
       let mid_angle = start_angle + sweep / 2
-      let lx = cx + label_r * cos1000(mid_angle) / 1000
-      let ly = cy + label_r * sin1000(mid_angle) / 1000
+      let (lx, ly) = polar_point(cx, cy, label_r, mid_angle)
       let label = build_label_text(
         dl,
         values[i],
@@ -2568,7 +2565,21 @@ fn cos1000(angle_hundredths : Int32) -> Int32 {
 /// Sine for angle in hundredths of degrees.
 /// Returns result × 1000.
 fn sin1000(angle_hundredths : Int32) -> Int32 {
-  cos1000(angle_hundredths - 9000) // sin(x) = cos(x - 90°)
+  cos1000(angle_hundredths - full_circle / 4) // sin(x) = cos(x - 90°)
+}
+
+///|
+/// The point at `angle_hundredths` on the circle of radius `r` around (cx, cy).
+fn polar_point(
+  cx : Int32,
+  cy : Int32,
+  r : Int32,
+  angle_hundredths : Int32,
+) -> (Int32, Int32) {
+  (
+    cx + r * cos1000(angle_hundredths) / trig_scale,
+    cy + r * sin1000(angle_hundredths) / trig_scale,
+  )
 }
 
 ///|
@@ -2937,21 +2948,17 @@ fn render_sunburst_chart(
   let mut svg = ""
   let mut start_angle = chart_pie_start_angle
   for i in 0..<nv {
-    let sweep = mul_div(values[i], 36000, total)
+    let sweep = mul_div(values[i], full_circle, total)
     if sweep == 0 {
       continue
     }
     let end_angle = start_angle + sweep
     let color = get_dpt_color(ser.data_points, i, colors)
-    let large_arc = if sweep > 18000 { "1" } else { "0" }
-    let sx = cx + mul_div(r, cos1000(start_angle), 1000)
-    let sy = cy + mul_div(r, sin1000(start_angle), 1000)
-    let ex = cx + mul_div(r, cos1000(end_angle), 1000)
-    let ey = cy + mul_div(r, sin1000(end_angle), 1000)
-    let isx = cx + mul_div(inner_r, cos1000(start_angle), 1000)
-    let isy = cy + mul_div(inner_r, sin1000(start_angle), 1000)
-    let iex = cx + mul_div(inner_r, cos1000(end_angle), 1000)
-    let iey = cy + mul_div(inner_r, sin1000(end_angle), 1000)
+    let large_arc = if sweep > full_circle / 2 { "1" } else { "0" }
+    let (sx, sy) = polar_point(cx, cy, r, start_angle)
+    let (ex, ey) = polar_point(cx, cy, r, end_angle)
+    let (isx, isy) = polar_point(cx, cy, inner_r, start_angle)
+    let (iex, iey) = polar_point(cx, cy, inner_r, end_angle)
     let r_str = int_to_str(r)
     let ir_str = int_to_str(inner_r)
     svg = svg +

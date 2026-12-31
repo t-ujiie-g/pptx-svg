@@ -60,7 +60,7 @@ export function getShapeTransform(g: SVGGElement): ShapeTransform {
   };
 }
 
-/** All shape `<g>` elements in an SVG (direct children with `data-ooxml-shape-idx`). */
+/** All shape `<g>` elements in an SVG (with `data-ooxml-shape-idx`), group children included. */
 export function getAllShapes(svg: SVGSVGElement): SVGGElement[] {
   return Array.from(svg.querySelectorAll<SVGGElement>('g[data-ooxml-shape-idx]'));
 }

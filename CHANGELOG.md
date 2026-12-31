@@ -16,6 +16,11 @@ group's child themselves must change**: see below.
 - **`renderSlideSvg(idx, { dataAttributes: false })`** leaves out the `data-ooxml-*` attributes, for apps that only display slides (#101). Over the 108 slides of the test deck the SVG is about 80% smaller.
 - **EMF+ pictures** (#100): files saved as "EMF+ only", which have no GDI version of the drawing, used to be missing. Shapes, curves, pens with dashes and arrows, solid, hatch, texture and gradient brushes, clipping, images, embedded metafiles, text, transforms and containers are drawn. Approximations: path gradients are elliptical, most of the finer hatch styles are a plain mixed color, and image attributes are ignored.
 
+### Refactoring
+
+- The WMF converter's repeated fill, stroke, text and bitmap code is shared, and unused MoonBit functions and constants are gone. The output is unchanged.
+- Tests for the WMF records, EMF+ brushes and pixel formats, and the SVG lookup helpers.
+
 ## 0.6.11
 
 Fidelity release. Slides that hide their master shapes, text in flipped shapes,

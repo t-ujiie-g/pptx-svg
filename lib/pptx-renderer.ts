@@ -1518,8 +1518,6 @@ export class PptxRenderer {
         get_file_base64:  (path: string) => bytesToBase64(this.rawFiles.get(path)),
         char_code_to_str: (n: number) => String.fromCodePoint(n),
         log:   (msg: string) => this.log.debug(msg),
-        warn:  (msg: string) => this.log.warn(msg),
-        error: (msg: string) => this.log.error(msg),
         measure_text: (text: string, fontFace: string, fontSizePt: number) =>
           this.measureText(text, fontFace, fontSizePt),
         get_font_fallback: (font: string) => this.fontFallbackCache.get(font) ?? '',

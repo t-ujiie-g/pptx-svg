@@ -1,4 +1,14 @@
 ///|
+/// Largest line spacing cut and smallest font scale tried to fit text (1/1000 %).
+let max_ln_spc_reduction : Int32 = 20000
+
+///|
+let ln_spc_reduction_step : Int32 = 5000
+
+///|
+let min_font_scale : Int32 = 25000
+
+///|
 /// The kinds of letter in `text`, each written in its own font of the run (ECMA-376
 /// §21.1.2.3.1, .3, .7, .10): Latin, East Asian, complex script, symbol (U+F000–F0FF).
 fn script_kinds(text : String) -> (Bool, Bool, Bool, Bool) {
@@ -1006,16 +1016,16 @@ fn solve_text_autofit(
     // Shrink overflowing text (normAutofit, or implicit in fixed boxes): line spacing
     // first, up to 20%, then font scale.
     if total_text_h > avail_h && avail_h > 0 {
-      if lr < 20000 {
-        lr = lr + 5000
-        if lr > 20000 {
-          lr = 20000
+      if lr < max_ln_spc_reduction {
+        lr = lr + ln_spc_reduction_step
+        if lr > max_ln_spc_reduction {
+          lr = max_ln_spc_reduction
         }
         autofit_pass = autofit_pass + 1
         continue
       }
       let needed_fs = fs * avail_h / total_text_h
-      if needed_fs < fs && needed_fs > 25000 {
+      if needed_fs < fs && needed_fs > min_font_scale {
         fs = needed_fs
         autofit_pass = autofit_pass + 1
         continue
