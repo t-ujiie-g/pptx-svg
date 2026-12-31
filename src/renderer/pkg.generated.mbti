@@ -10,6 +10,8 @@ pub fn build_text_layout(Array[@ooxml.TextParagraph], @ooxml.ShapeTransform, Int
 
 pub let default_emu_per_px : Int32
 
+pub let group_index_base : Int32
+
 pub fn hit_test_layout(TextLayout, Int32, Int32) -> (Int32, Int32, Int32, Int32)
 
 pub fn render_shape(@ooxml.Shape, Array[@ooxml.Relationship], Int32, Int32, Int32, @ooxml.ThemeData, Array[@ooxml.TableStyleDef], in_flip_h? : Bool, in_flip_v? : Bool) -> String

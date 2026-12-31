@@ -1614,6 +1614,43 @@ if (existsSync(FEATURES_PATH)) {
   console.log('  OK: merged cells stay consistent');
 }
 
+// --- Test 65: a group's children have their own indices, also in the slide's first shape ---
+if (existsSync(FEATURES_PATH)) {
+  console.log('Test 65: edits inside the first group');
+  const GSLIDE = 107; // shape 0 is a group
+  const r = await freshFeatures();
+  const indexed = (svg) => [...svg.matchAll(/data-ooxml-shape-idx="(\d+)"/g)].map((m) => Number(m[1]));
+  const indices = indexed(r.renderSlideSvg(GSLIDE));
+  assert(new Set(indices).size === indices.length, `indices are unique: ${indices}`);
+  assert(indices.includes(1000) && indices.includes(1001), `children of shape 0 start at 1000: ${indices}`);
+  assert(r.renderShapeSvg(GSLIDE, 1000).includes('"InGroup"'), 'index 1000 is the first child');
+  assert(r.renderShapeSvg(GSLIDE, 1).includes('"FlippedPentagon"'), 'index 1 is still the second shape');
+
+  assert(r.bringToFront(GSLIDE, 1000) === 'OK:1001', 'z-order returns the index in the same group');
+  const copy = r.duplicateShape(GSLIDE, 1001);
+  assert(copy === 'OK:1002', `duplicateShape stays in the group: ${copy}`);
+  r.deleteShape(GSLIDE, 1002);
+  r.deleteShape(GSLIDE, 1001);
+  const xml = r.getSlideOoxml(GSLIDE);
+  assert(!xml.includes('name="InGroup"') && xml.includes('name="FlippedPentagon"'), 'deleting a child leaves the top level alone');
+  console.log('  OK: group children are addressed on their own');
+}
+
+// --- Test 66: display-only SVG ---
+if (existsSync(FEATURES_PATH)) {
+  console.log('Test 66: renderSlideSvg without data attributes');
+  const r = await freshFeatures();
+  const full = r.renderSlideSvg(0);
+  const bare = r.renderSlideSvg(0, { dataAttributes: false });
+  assert(full.includes('data-ooxml-') && !bare.includes('data-ooxml-'), 'only the option leaves the attributes out');
+  assert(bare === full.replace(/ data-ooxml-[\w-]+="[^"]*"/g, ''), 'the rest of the SVG is the same');
+  const before = r.getSlideOoxml(0);
+  assert(r.updateSlideFromSvg(0, bare).startsWith('ERROR:'), 'updateSlideFromSvg rejects it');
+  assert(r.getSlideOoxml(0) === before, 'the slide is unchanged');
+  assert(r.updateSlideFromSvg(0, full) === 'OK', 'the full SVG is still accepted');
+  console.log('  OK: display-only SVG');
+}
+
 // --- Summary ---
 console.log('');
 console.log(`Results: ${passed} passed, ${failed} failed`);

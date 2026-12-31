@@ -1050,7 +1050,7 @@ pub fn render_slide_svg(slide_idx : Int32) -> String {
 
 ///|
 /// Replace a slide's data with an edited SVG, read back from its `data-ooxml-*`.
-/// Returns "OK" or "ERROR:<message>".
+/// Returns "OK" or "ERROR:<message>" (also for an SVG without those attributes).
 #export_name("update_slide_from_svg")
 pub fn update_slide_from_svg(slide_idx : Int32, svg_string : String) -> String {
   let n = g_slide_count.val
@@ -1059,6 +1059,9 @@ pub fn update_slide_from_svg(slide_idx : Int32, svg_string : String) -> String {
   }
   if slide_idx < 0 || slide_idx >= n {
     return "ERROR:slide index out of range"
+  }
+  if !svg_string.contains("data-ooxml-slide-cx=") {
+    return "ERROR:the SVG has no data-ooxml-* attributes"
   }
   let slide_data = @svg_parser.parse_svg_to_slide(svg_string)
   // The SVG carries no chart data: re-read each chart from its preserved frame.

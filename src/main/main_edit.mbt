@@ -1,22 +1,18 @@
 ///|
-/// Composite shape-index radix: a group child is `parent * group_index_base + local`.
-let group_index_base : Int32 = 1000
-
-///|
 /// The array holding composite shape index `idx`, and its local index there.
 fn resolve_shape_location(
   slide : @ooxml.SlideData,
   composite_idx : Int32,
 ) -> (Array[@ooxml.Shape], Int32)? {
-  if composite_idx < group_index_base {
+  if composite_idx < @renderer.group_index_base {
     if composite_idx >= 0 && composite_idx < slide.shapes.length() {
       Some((slide.shapes, composite_idx))
     } else {
       None
     }
   } else {
-    let parent_composite = composite_idx / group_index_base
-    let child_local = composite_idx % group_index_base
+    let parent_composite = composite_idx / @renderer.group_index_base - 1
+    let child_local = composite_idx % @renderer.group_index_base
     match resolve_shape_location(slide, parent_composite) {
       Some((parent_arr, parent_local)) =>
         match parent_arr[parent_local].kind {
@@ -585,12 +581,7 @@ pub fn duplicate_shape(
       },
     }
     arr.push(with_new_nv_ids(g_slides.val[slide_idx], dup))
-    let new_idx = if shape_idx < group_index_base {
-      g_slides.val[slide_idx].shapes.length() - 1
-    } else {
-      let parent_composite = shape_idx / group_index_base
-      parent_composite * group_index_base + (arr.length() - 1)
-    }
+    let new_idx = sibling_composite_idx(shape_idx, arr.length() - 1)
     g_modified.val[slide_idx] = true
     "OK:" + int_to_str(new_idx)
   })
@@ -958,12 +949,7 @@ pub fn restore_slide_ooxml(slide_idx : Int32, xml : String) -> String {
 ///|
 /// Composite index for a sibling at `local_idx` within the same container as `shape_idx`.
 fn sibling_composite_idx(shape_idx : Int32, local_idx : Int32) -> Int32 {
-  let base = if shape_idx < group_index_base {
-    0
-  } else {
-    shape_idx / group_index_base * group_index_base
-  }
-  base + local_idx
+  shape_idx - shape_idx % @renderer.group_index_base + local_idx
 }
 
 ///|

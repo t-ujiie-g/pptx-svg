@@ -1,5 +1,5 @@
 
-import { bytesToBase64, base64ToBytes } from './utils.js';
+import { bytesToBase64, base64ToBytes, stripDataAttributes } from './utils.js';
 import { emfToSvg } from './emf-converter.js';
 import { wmfToSvg } from './wmf-converter.js';
 import { instantiateWasmWithFallback } from './wasm-compat.js';
@@ -117,6 +117,15 @@ export interface PptxRendererOptions {
    * reproducible output. Default: today via `toLocaleDateString()`.
    */
   currentDate?: Date | string | (() => Date | string);
+}
+
+/** Options of {@link PptxRenderer.renderSlideSvg}. */
+export interface RenderSlideOptions {
+  /**
+   * `false` leaves out the `data-ooxml-*` attributes, for display only: the SVG is much
+   * smaller but can't be edited or passed to `updateSlideFromSvg`. Default: `true`.
+   */
+  dataAttributes?: boolean;
 }
 
 /**
@@ -394,8 +403,9 @@ export class PptxRenderer {
   }
 
   /** Render a slide (0-indexed) as SVG markup, or `"ERROR:..."`. */
-  renderSlideSvg(slideIdx: number): string {
-    return this.exports.render_slide_svg(slideIdx);
+  renderSlideSvg(slideIdx: number, options: RenderSlideOptions = {}): string {
+    const svg = this.exports.render_slide_svg(slideIdx);
+    return options.dataAttributes === false ? stripDataAttributes(svg) : svg;
   }
 
   /** Replace a slide's data with an edited SVG (read back from its `data-ooxml-*`). Returns `"OK"` or `"ERROR:..."`. */
