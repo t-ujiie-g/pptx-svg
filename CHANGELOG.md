@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Refactoring
+
+- **MoonBit sources and tooling brought up to moon 0.1.20261218 / moonc 1.0.0-rc3** (no behavior change: the Wasm has the same size and the same 47 exports).
+  - The deprecated `link.wasm-gc.exports` list in `src/main/moon.pkg` became `#export_name` attributes next to each function, with `pkgtype(kind: "foreign_library")`. The list had started to fail `moon check --deny-warn`.
+  - `moon fix` removed 293 redundant type prefixes (`@xml.XmlNode::Text(s)` → `Text(s)`); the `unnecessary_annotation` lint is now on in `moon.mod`. Anonymous functions use the arrow form.
+  - CI and the pre-commit hook run `moon fmt --check` and `moon check --target all --deny-warn`; CI also fails if `pkg.generated.mbti` is out of date.
+
 ## 0.6.10
 
 Compatibility fix. Pictures whose relationship target is written from the
