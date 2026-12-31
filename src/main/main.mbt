@@ -522,6 +522,7 @@ fn find_master_theme_for_layout(
 
 ///|
 /// Load the presentation through the FFI. Returns "OK:<slide count>" or "ERROR:<message>".
+#export_name("initialize_pptx")
 pub fn initialize_pptx() -> String {
   @ffi.ffi_log("initialize_pptx: reading ppt/presentation.xml")
   let prs_xml = @ffi.ffi_get_file("ppt/presentation.xml")
@@ -728,12 +729,14 @@ pub fn initialize_pptx() -> String {
 
 ///|
 /// Get the number of slides in the loaded presentation.
+#export_name("get_slide_count")
 pub fn get_slide_count() -> Int32 {
   g_slide_count.val
 }
 
 ///|
 /// Check if a slide is hidden (0-indexed). Returns 1 if hidden, 0 otherwise.
+#export_name("is_slide_hidden")
 pub fn is_slide_hidden(slide_idx : Int32) -> Int32 {
   if slide_idx < 0 || slide_idx >= g_slide_count.val {
     return 0
@@ -760,6 +763,7 @@ pub fn is_slide_hidden(slide_idx : Int32) -> Int32 {
 
 ///|
 /// Get the raw XML of a slide (0-indexed).
+#export_name("get_slide_xml_raw")
 pub fn get_slide_xml_raw(slide_idx : Int32) -> String {
   let path = "ppt/slides/slide" + int_to_str(slide_idx + 1) + ".xml"
   @ffi.ffi_log("get_slide_xml_raw: " + path)
@@ -773,6 +777,7 @@ pub fn get_slide_xml_raw(slide_idx : Int32) -> String {
 
 ///|
 /// Get a newline-separated list of all PPTX entry paths.
+#export_name("get_entry_list")
 pub fn get_entry_list() -> String {
   @ffi.ffi_get_entry_list()
 }
@@ -959,6 +964,7 @@ fn resolve_slide_data(
 
 ///|
 /// Render slide `slide_idx` (0-indexed) as SVG markup, or "ERROR:<message>".
+#export_name("render_slide_svg")
 pub fn render_slide_svg(slide_idx : Int32) -> String {
   let n = g_slide_count.val
   if n == 0 {
@@ -1045,6 +1051,7 @@ pub fn render_slide_svg(slide_idx : Int32) -> String {
 ///|
 /// Replace a slide's data with an edited SVG, read back from its `data-ooxml-*`.
 /// Returns "OK" or "ERROR:<message>".
+#export_name("update_slide_from_svg")
 pub fn update_slide_from_svg(slide_idx : Int32, svg_string : String) -> String {
   let n = g_slide_count.val
   if n == 0 {
@@ -1078,6 +1085,7 @@ pub fn update_slide_from_svg(slide_idx : Int32, svg_string : String) -> String {
 
 ///|
 /// A slide's OOXML: serialized from g_slides if modified, otherwise the original part.
+#export_name("get_slide_ooxml")
 pub fn get_slide_ooxml(slide_idx : Int32) -> String {
   let n = g_slide_count.val
   if n == 0 {
@@ -1102,6 +1110,7 @@ pub fn get_slide_ooxml(slide_idx : Int32) -> String {
 
 ///|
 /// The modified slides as `"path\tcontent\n"` records, for the host to rebuild the ZIP.
+#export_name("get_modified_entries")
 pub fn get_modified_entries() -> String {
   let n = g_slide_count.val
   let mut result = ""

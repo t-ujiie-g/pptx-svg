@@ -31,6 +31,7 @@ fn clamp_insert_index(after : Int32, len : Int32) -> Int32 {
 
 ///|
 /// Set a cell's text, keeping its first run's formatting. Returns the shape SVG or "ERROR:...".
+#export_name("update_table_cell_text")
 pub fn update_table_cell_text(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -62,6 +63,7 @@ pub fn update_table_cell_text(
 ///|
 /// Insert an empty row after `after_row` (-1 = top), widening merged cells it falls
 /// inside. Returns "OK:<new_row_idx>" or "ERROR:...".
+#export_name("add_table_row")
 pub fn add_table_row(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -88,6 +90,7 @@ pub fn add_table_row(
 ///|
 /// Delete a row (one must remain); merged cells through it shrink, and one anchored
 /// on it moves down. Returns "OK" or "ERROR:<message>".
+#export_name("delete_table_row")
 pub fn delete_table_row(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -109,6 +112,7 @@ pub fn delete_table_row(
 ///|
 /// Insert an empty column after `after_col` (-1 = left), widening merged cells it falls
 /// inside; `width_emu <= 0` copies a neighbour's width. Returns "OK:<new_col_idx>".
+#export_name("add_table_column")
 pub fn add_table_column(
   slide_idx : Int32,
   shape_idx : Int32,
@@ -139,6 +143,7 @@ pub fn add_table_column(
 ///|
 /// Delete a column (one must remain); merged cells through it shrink, and one anchored
 /// in it moves right. Returns "OK" or "ERROR:...".
+#export_name("delete_table_column")
 pub fn delete_table_column(
   slide_idx : Int32,
   shape_idx : Int32,
